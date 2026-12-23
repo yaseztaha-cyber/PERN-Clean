@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Build output
+dist/
+build/
+.vite/
+coverage/
+
+# Caches
+.pytest_cache/
+.cache/
+*.tsbuildinfo
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & runtime
+*.log
+logs/
+test-results/
+playwright-report/
+
+# Managed data (kept outside source, never committed)
+storage/satellite/*
+storage/models/*
+storage/data/*
+!storage/satellite/.gitkeep
+!storage/models/.gitkeep
+!storage/satellite/MANIFEST.sha256
+!storage/models/MANIFEST.sha256
+
+# Binary model artifacts live in managed storage, not Git
+pern-ai/models/*.joblib
+
+# OS
+.DS_Store
+Thumbs.db

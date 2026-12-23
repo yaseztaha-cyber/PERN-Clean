@@ -1,0 +1,198 @@
+{
+  "experiment": "sensor_community_pm10_daily_collapse_check",
+  "label": "daily_collapse_check",
+  "generated_at": "2026-12-23T14:28:16.393723+00:00",
+  "status": "experimental - not registered, not promoted",
+  "dataset": {
+    "source_type": "sensor_community",
+    "parameter": "pm10",
+    "provenance_allowlist": [
+      "external_observation"
+    ],
+    "sites": [
+      {
+        "latitude": 30.008,
+        "longitude": 31.424,
+        "n": 125,
+        "ts_min": "2026-11-21 23:00:03.395000",
+        "ts_max": "2026-12-23 16:00:02.779000",
+        "median_gap_hours": 0.5,
+        "distinct_target_values": 122,
+        "target_min": 0.0,
+        "target_max": 721.65,
+        "provenance": {
+          "external_observation": 125
+        }
+      }
+    ],
+    "stats": {
+      "rows": 125,
+      "columns": [
+        "ts",
+        "latitude",
+        "longitude",
+        "target",
+        "source_type",
+        "provenance"
+      ],
+      "date_min": "2026-11-21 23:00:03.395000",
+      "date_max": "2026-12-23 16:00:02.779000",
+      "n_sites": 1,
+      "rows_per_site_min": 125,
+      "rows_per_site_max": 125,
+      "sites": [
+        [
+          30.008,
+          31.424
+        ]
+      ],
+      "duplicated_site_ts": 0,
+      "median_gap_days": 0.02084517939814815,
+      "missing": {
+        "ts": 0,
+        "latitude": 0,
+        "longitude": 0,
+        "target": 0,
+        "source_type": 0,
+        "provenance": 0
+      },
+      "missing_frac": {
+        "ts": 0.0,
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "target": 0.0,
+        "source_type": 0.0,
+        "provenance": 0.0
+      }
+    },
+    "artifact_hash_sha256": "79981c3cdc47ad4487df97bdaf63f22730e3d6f398d75d3edfff98f1c626fd6d"
+  },
+  "config": {
+    "horizon": 1,
+    "freq": "D",
+    "season": 7,
+    "split_by": "rows"
+  },
+  "split": {
+    "n_train": 0,
+    "n_calib": 0,
+    "n_test": 0,
+    "dropped_missing_feature_rows": 7,
+    "train_origin_max": null,
+    "calib_origin_min": null,
+    "calib_origin_max": null,
+    "test_origin_min": null,
+    "test_origin_max": null,
+    "feature_columns": [
+      "y_origin",
+      "lag1",
+      "lag7",
+      "roll7",
+      "roll30",
+      "anomaly_origin",
+      "clim_target",
+      "sin_doy_t",
+      "cos_doy_t",
+      "sin_doy_o",
+      "cos_doy_o",
+      "lat",
+      "lon"
+    ],
+    "mase_denominator": 191.2203,
+    "mase_season_steps": 7,
+    "freq": "D",
+    "steps_per_day": 1.0,
+    "split_by": "rows",
+    "lag_steps": [
+      1,
+      7
+    ],
+    "roll_steps": [
+      7,
+      30
+    ],
+    "roll_min_periods": null,
+    "rho_anomaly_train": 0.0
+  },
+  "models": {
+    "persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    },
+    "seasonal_naive": {
+      "kind": "baseline",
+      "calib": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    },
+    "climatology": {
+      "kind": "baseline",
+      "calib": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    },
+    "anomaly_persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    }
+  },
+  "selected_by_calib_rmse": null,
+  "selected_refit_test": null,
+  "note": "infeasible: no usable train/calibration rows after feature construction"
+}

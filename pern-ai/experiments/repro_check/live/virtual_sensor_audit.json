@@ -1,0 +1,247 @@
+{
+  "virtual_sensors_total": 9,
+  "virtual_sensors_by_source": {
+    "sensor_community": 3,
+    "sentinel_5p": 1,
+    "openaq": 1,
+    "nasa_firms": 1,
+    "power": 1,
+    "waqi": 1,
+    "cams": 1
+  },
+  "virtual_sensor_rows": [
+    {
+      "id": 1,
+      "source_type": "sentinel_5p",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "no2",
+        "o3",
+        "so2",
+        "co",
+        "ch4",
+        "pm25",
+        "pm10",
+        "aerosol_index"
+      ],
+      "source_id": "sentinel_5p_1798041601518",
+      "last_reading_at": "2026-12-23 18:00:01.563950"
+    },
+    {
+      "id": 2,
+      "source_type": "power",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "temperature",
+        "temperature_max",
+        "temperature_min",
+        "precipitation",
+        "humidity",
+        "wind_speed",
+        "precipitation_today"
+      ],
+      "source_id": "power_1798041602182",
+      "last_reading_at": "2026-12-23 18:00:02.623561"
+    },
+    {
+      "id": 13,
+      "source_type": "waqi",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "o3",
+        "no2",
+        "so2",
+        "co",
+        "aqi",
+        "temperature",
+        "humidity",
+        "pressure",
+        "wind"
+      ],
+      "source_id": "waqi_1796474169938",
+      "last_reading_at": "2026-12-05 14:36:09.941005"
+    },
+    {
+      "id": 14,
+      "source_type": "openaq",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "no2",
+        "o3",
+        "so2",
+        "co"
+      ],
+      "source_id": "openaq_1796474169944",
+      "last_reading_at": "2026-12-05 14:36:09.947384"
+    },
+    {
+      "id": 15,
+      "source_type": "sensor_community",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "temperature",
+        "humidity",
+        "pressure"
+      ],
+      "source_id": "sensor_community_1796474170026",
+      "last_reading_at": "2026-12-05 14:36:10.028392"
+    },
+    {
+      "id": 16,
+      "source_type": "nasa_firms",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "frp",
+        "brightness",
+        "confidence",
+        "acq_date"
+      ],
+      "source_id": "nasa_firms_1796474170032",
+      "last_reading_at": "2026-12-05 14:36:10.034728"
+    },
+    {
+      "id": 24,
+      "source_type": "cams",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "no2",
+        "o3",
+        "so2"
+      ],
+      "source_id": "cams_1796474170925",
+      "last_reading_at": "2026-12-05 14:36:10.927291"
+    },
+    {
+      "id": 427,
+      "source_type": "sensor_community",
+      "latitude": "30.008000",
+      "longitude": "31.426000",
+      "grid_cell": "3001_3143",
+      "parameters": [
+        "temperature",
+        "pressure"
+      ],
+      "source_id": "sensor_community_1795291204244",
+      "last_reading_at": "2026-11-21 22:00:04.247425"
+    },
+    {
+      "id": 445,
+      "source_type": "sensor_community",
+      "latitude": "30.008000",
+      "longitude": "31.424000",
+      "grid_cell": "3001_3142",
+      "parameters": [
+        "pm25",
+        "pm10"
+      ],
+      "source_id": "sensor_community_1798041603995",
+      "last_reading_at": "2026-12-23 18:00:04.003003"
+    }
+  ],
+  "external_readings_with_virtual_sensor_id": 0,
+  "physical_rows_total": 1504,
+  "pairs": {
+    "vco2": {
+      "target_key": "co2",
+      "required_inputs": [
+        "mq",
+        "tmp",
+        "hum"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vpm25": {
+      "target_key": "pm25",
+      "required_inputs": [
+        "mq",
+        "hum",
+        "tmp"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vdo": {
+      "target_key": "dO",
+      "required_inputs": [
+        "wT",
+        "ph",
+        "tds"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vph": {
+      "target_key": "ph",
+      "required_inputs": [
+        "dO",
+        "wT",
+        "tds"
+      ],
+      "disabled_estimator": true,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vnh3": {
+      "target_key": "nh3",
+      "required_inputs": [
+        "ph",
+        "wT"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vtb": {
+      "target_key": "tb",
+      "required_inputs": [
+        "tds",
+        "dO",
+        "ph",
+        "wT"
+      ],
+      "disabled_estimator": true,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    }
+  },
+  "eligible_pairs_total": 0,
+  "conclusion": "0 eligible mask-and-recompute pairs: the physical payloads never contain an estimator target key together with all of its exact input keys. virtual_sensors rows are external source registry entries, not device-level estimators, and external_readings.virtual_sensor_id is NULL everywhere."
+}

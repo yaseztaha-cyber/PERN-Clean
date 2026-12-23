@@ -1,0 +1,76 @@
+{
+  "tolerance": {
+    "rtol": 1e-06,
+    "atol": 1e-06
+  },
+  "source": "pinned CSV snapshots in experiments/",
+  "experiments": {
+    "sensor_community_pm25_hourly_primary": {
+      "verdict": "reproduced",
+      "artifact_hash_recorded": "6fd0bbde390904dc434adb025e3d7415358c0de6e7dd31ec3a38436f7c647cf4",
+      "artifact_hash_fresh": "6fd0bbde390904dc434adb025e3d7415358c0de6e7dd31ec3a38436f7c647cf4",
+      "artifact_hash_match": true,
+      "split_mismatch": {},
+      "n_metric_mismatches": 0,
+      "metric_mismatches_sample": [],
+      "selected_by_calib_rmse": "random_forest",
+      "note": "locked test split has no usable rows after feature construction; test metrics are not estimable"
+    },
+    "sensor_community_pm25_hourly_minimal": {
+      "verdict": "reproduced",
+      "artifact_hash_recorded": "4c268db9d2dfdba01cde9188f77e832473ebd2135a2702e223d3f5ae81418294",
+      "artifact_hash_fresh": "4c268db9d2dfdba01cde9188f77e832473ebd2135a2702e223d3f5ae81418294",
+      "artifact_hash_match": true,
+      "split_mismatch": {},
+      "n_metric_mismatches": 0,
+      "metric_mismatches_sample": [],
+      "selected_by_calib_rmse": "random_forest",
+      "note": null
+    },
+    "sensor_community_pm25_daily_collapse_check": {
+      "verdict": "reproduced",
+      "artifact_hash_recorded": "2ffe34c5e27f2f4652ccef7883564fa1453a05f75c461538711fb284485e93bf",
+      "artifact_hash_fresh": "2ffe34c5e27f2f4652ccef7883564fa1453a05f75c461538711fb284485e93bf",
+      "artifact_hash_match": true,
+      "split_mismatch": {},
+      "n_metric_mismatches": 0,
+      "metric_mismatches_sample": [],
+      "selected_by_calib_rmse": null,
+      "note": "infeasible: no usable train/calibration rows after feature construction"
+    },
+    "sensor_community_pm10_hourly_primary": {
+      "verdict": "reproduced",
+      "artifact_hash_recorded": "d1ed2e7bb8828e188e47994c277f65ec03779a21bad58967dfe1a6f83f8161a1",
+      "artifact_hash_fresh": "d1ed2e7bb8828e188e47994c277f65ec03779a21bad58967dfe1a6f83f8161a1",
+      "artifact_hash_match": true,
+      "split_mismatch": {},
+      "n_metric_mismatches": 0,
+      "metric_mismatches_sample": [],
+      "selected_by_calib_rmse": "random_forest",
+      "note": "locked test split has no usable rows after feature construction; test metrics are not estimable"
+    },
+    "sensor_community_pm10_hourly_minimal": {
+      "verdict": "reproduced",
+      "artifact_hash_recorded": "c55ae0d8c2dff5d51ac27d27b55c6cb70028fc7c2b4f53deb783961bfd13db52",
+      "artifact_hash_fresh": "c55ae0d8c2dff5d51ac27d27b55c6cb70028fc7c2b4f53deb783961bfd13db52",
+      "artifact_hash_match": true,
+      "split_mismatch": {},
+      "n_metric_mismatches": 0,
+      "metric_mismatches_sample": [],
+      "selected_by_calib_rmse": "random_forest",
+      "note": null
+    },
+    "sensor_community_pm10_daily_collapse_check": {
+      "verdict": "reproduced",
+      "artifact_hash_recorded": "79981c3cdc47ad4487df97bdaf63f22730e3d6f398d75d3edfff98f1c626fd6d",
+      "artifact_hash_fresh": "79981c3cdc47ad4487df97bdaf63f22730e3d6f398d75d3edfff98f1c626fd6d",
+      "artifact_hash_match": true,
+      "split_mismatch": {},
+      "n_metric_mismatches": 0,
+      "metric_mismatches_sample": [],
+      "selected_by_calib_rmse": null,
+      "note": "infeasible: no usable train/calibration rows after feature construction"
+    }
+  },
+  "all_reproduced": true
+}

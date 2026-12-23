@@ -1,0 +1,303 @@
+{
+  "generated_at": "2026-12-23T16:23:43.720430+00:00",
+  "target_date": "2026-12-24",
+  "paths": {
+    "confidence_served": {
+      "status_code": 200,
+      "request_features": [
+        "day_of_week",
+        "day_of_year",
+        "humidity",
+        "latitude",
+        "longitude",
+        "month",
+        "precipitation",
+        "temperature",
+        "temperature_max",
+        "temperature_min",
+        "wind_speed"
+      ],
+      "response": {
+        "score": 84.3,
+        "center": 22.5,
+        "lower": 19.915,
+        "upper": 25.085,
+        "coverage": 0.9,
+        "interval_width": 5.17,
+        "method": "persistence-quantile+cqr+adaptive",
+        "model_version": "2026-08-12T02:15:49.936368+00:00",
+        "feature_group": "agriculture",
+        "served_ts": "2026-12-23T16:23:43.979647+00:00",
+        "drift": {
+          "max_abs_z": 5.798,
+          "flagged": [
+            {
+              "feature": "month",
+              "z": 5.31
+            },
+            {
+              "feature": "day_of_year",
+              "z": 5.8
+            }
+          ],
+          "hint": "off-distribution"
+        },
+        "uncertainty": {
+          "loc_factor": 1.0,
+          "feat_factor": 2.05,
+          "nearest_training_site_deg": 0.0,
+          "max_abs_z": 5.798
+        }
+      }
+    },
+    "confidence_air_artifact": {
+      "status_code": 200,
+      "request_features": [
+        "day_of_week",
+        "day_of_year",
+        "humidity",
+        "latitude",
+        "longitude",
+        "month",
+        "no2",
+        "o3",
+        "pm10",
+        "pm25",
+        "so2",
+        "temperature",
+        "wind_speed"
+      ],
+      "response": {
+        "score": 67.7,
+        "center": 25.0,
+        "lower": -52.779,
+        "upper": 102.779,
+        "coverage": 0.9,
+        "interval_width": 155.558,
+        "method": "persistence-quantile+cqr+adaptive",
+        "model_version": "2026-08-12T01:30:59.045182+00:00",
+        "feature_group": "air",
+        "served_ts": "2026-12-23T16:23:44.024754+00:00",
+        "drift": {
+          "max_abs_z": 5.706,
+          "flagged": [
+            {
+              "feature": "month",
+              "z": 5.19
+            },
+            {
+              "feature": "day_of_year",
+              "z": 5.71
+            }
+          ],
+          "hint": "off-distribution"
+        },
+        "uncertainty": {
+          "loc_factor": 1.0,
+          "feat_factor": 2.05,
+          "nearest_training_site_deg": 0.0,
+          "max_abs_z": 5.706
+        }
+      }
+    },
+    "forecast": {
+      "h1_obs_nwp": {
+        "status_code": 200,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 1,
+          "target_date": "2026-12-24",
+          "obs_temperature": 22.5,
+          "nwp_temperature": 23.0
+        },
+        "response": {
+          "horizon_days": 1,
+          "method": "nwp_mos",
+          "center": 21.15,
+          "lower": 19.27,
+          "upper": 23.02,
+          "width": 3.75,
+          "coverage": 0.95,
+          "confidence": 90.2,
+          "site_index": 13,
+          "bin_key": "m12|v1|a2",
+          "alpha": 0.05,
+          "inflation": 1.0142,
+          "rho": 0.748,
+          "target_std": 5.797,
+          "model_version": 1,
+          "served_ts": "2026-12-23T16:23:44.938337+00:00",
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "target_date": "2026-12-24"
+        }
+      },
+      "h1_no_inputs": {
+        "status_code": 200,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 1,
+          "target_date": "2026-12-24"
+        },
+        "response": {
+          "horizon_days": 1,
+          "method": "anomaly",
+          "center": 14.04,
+          "lower": 12.45,
+          "upper": 15.63,
+          "width": 3.18,
+          "coverage": 0.95,
+          "confidence": 91.4,
+          "site_index": 13,
+          "bin_key": "m12|v1|a0",
+          "alpha": 0.05,
+          "inflation": 1.0142,
+          "rho": 0.748,
+          "target_std": 5.797,
+          "model_version": 1,
+          "served_ts": "2026-12-23T16:23:45.015445+00:00",
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "target_date": "2026-12-24"
+        }
+      },
+      "h7_obs_nwp": {
+        "status_code": 200,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 7,
+          "target_date": "2026-12-24",
+          "obs_temperature": 22.5,
+          "nwp_temperature": 23.0
+        },
+        "response": {
+          "horizon_days": 7,
+          "method": "ensemble",
+          "center": 21.65,
+          "lower": 19.39,
+          "upper": 24.18,
+          "width": 4.78,
+          "coverage": 0.9,
+          "confidence": 88.3,
+          "site_index": 13,
+          "bin_key": "ensemble",
+          "alpha": 0.1,
+          "inflation": 1.1818935634143435,
+          "rho": 0.0,
+          "target_std": 5.81,
+          "model_version": 1,
+          "served_ts": "2026-12-23T16:23:45.909757+00:00",
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "target_date": "2026-12-24"
+        }
+      },
+      "h7_no_inputs": {
+        "status_code": 200,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 7,
+          "target_date": "2026-12-24"
+        },
+        "response": {
+          "horizon_days": 7,
+          "method": "anomaly",
+          "center": 13.91,
+          "lower": 9.34,
+          "upper": 18.48,
+          "width": 9.15,
+          "coverage": 0.96,
+          "confidence": 82.4,
+          "site_index": 13,
+          "bin_key": "m12|v1|a0",
+          "alpha": 0.04,
+          "inflation": 1.1818935634143435,
+          "rho": 0.0,
+          "target_std": 5.81,
+          "model_version": 1,
+          "served_ts": "2026-12-23T16:23:46.204196+00:00",
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "target_date": "2026-12-24"
+        }
+      },
+      "h30_obs": {
+        "status_code": 200,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 30,
+          "target_date": "2026-12-24",
+          "obs_temperature": 22.5
+        },
+        "response": {
+          "horizon_days": 30,
+          "method": "anomaly",
+          "center": 13.74,
+          "lower": 9.38,
+          "upper": 18.1,
+          "width": 8.71,
+          "coverage": 0.96,
+          "confidence": 82.9,
+          "site_index": 13,
+          "bin_key": "m12|v1|a2",
+          "alpha": 0.04,
+          "inflation": 1.0837,
+          "rho": 0.0,
+          "target_std": 5.857,
+          "model_version": 1,
+          "served_ts": "2026-12-23T16:23:46.360693+00:00",
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "target_date": "2026-12-24"
+        }
+      },
+      "h30_no_inputs": {
+        "status_code": 200,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 30,
+          "target_date": "2026-12-24"
+        },
+        "response": {
+          "horizon_days": 30,
+          "method": "anomaly",
+          "center": 13.74,
+          "lower": 11.79,
+          "upper": 15.68,
+          "width": 3.89,
+          "coverage": 0.96,
+          "confidence": 90.0,
+          "site_index": 13,
+          "bin_key": "m12|v1|a0",
+          "alpha": 0.04,
+          "inflation": 1.0837,
+          "rho": 0.0,
+          "target_std": 5.857,
+          "model_version": 1,
+          "served_ts": "2026-12-23T16:23:46.789378+00:00",
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "target_date": "2026-12-24"
+        }
+      },
+      "h5_unsupported": {
+        "status_code": 422,
+        "request": {
+          "latitude": 30.0,
+          "longitude": 31.0,
+          "horizon": 5,
+          "target_date": "2026-12-24"
+        },
+        "response": {
+          "detail": "unsupported horizon 5: serve 1|7|30"
+        }
+      }
+    }
+  }
+}

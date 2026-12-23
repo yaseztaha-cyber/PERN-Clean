@@ -1,0 +1,23 @@
+# Prometheus Configuration for PERN Enterprise
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'pern-backend'
+    static_configs:
+      - targets: ['pern-backend:3000']
+    metrics_path: '/metrics'
+
+  # pern-frontend (Vite dev server) exposes no /metrics; this target produces
+  # scrape errors until a metrics endpoint is added. Keep or remove once the
+  # frontend metrics surface is decided.
+  - job_name: 'pern-frontend'
+    static_configs:
+      - targets: ['pern-frontend:80']
+    metrics_path: '/metrics'
+
+  # Removed (E4): `postgres` → postgres-exporter:9187 and `redis` →
+  # redis-exporter:9121. Neither exporter exists in docker-compose or k8s;
+  # silent references to missing infrastructure were removed rather than left
+  # as perpetual scrape errors. Re-add these jobs (with exporter sidecars) when
+  # exporter infrastructure is deployed.

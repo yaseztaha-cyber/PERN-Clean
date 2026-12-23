@@ -1,0 +1,196 @@
+{
+  "sensor_community_pm25_hourly_primary": {
+    "recorded_n": 125,
+    "live_n": 128,
+    "recorded_hash": "6fd0bbde390904dc434adb025e3d7415358c0de6e7dd31ec3a38436f7c647cf4",
+    "live_hash": "20e43bc6b013680e83ec779d11bca845fd28c01dabdc5a43e218f5a388beda95",
+    "hash_match": false,
+    "split_recorded": {
+      "n_train": 15,
+      "n_calib": 8,
+      "n_test": 0
+    },
+    "split_live": {
+      "n_train": 17,
+      "n_calib": 6,
+      "n_test": 0
+    },
+    "models": {}
+  },
+  "sensor_community_pm25_hourly_minimal": {
+    "recorded_n": 125,
+    "live_n": 128,
+    "recorded_hash": "4c268db9d2dfdba01cde9188f77e832473ebd2135a2702e223d3f5ae81418294",
+    "live_hash": "7376ed26bebb14a863a5e097f92012ebd2ba922fbe5e50f0bf21dcb10709fcdc",
+    "hash_match": false,
+    "split_recorded": {
+      "n_train": 27,
+      "n_calib": 10,
+      "n_test": 6
+    },
+    "split_live": {
+      "n_train": 29,
+      "n_calib": 8,
+      "n_test": 8
+    },
+    "models": {
+      "persistence": {
+        "recorded_rmse": 1.6443,
+        "live_rmse": 2.4718,
+        "recorded_mae": 1.455,
+        "live_mae": 1.9175
+      },
+      "climatology": {
+        "recorded_rmse": 88.5092,
+        "live_rmse": 135.8276,
+        "recorded_mae": 88.4987,
+        "live_mae": 135.8221
+      },
+      "anomaly_persistence": {
+        "recorded_rmse": 83491.0704,
+        "live_rmse": 3360606.8043,
+        "recorded_mae": 83491.0704,
+        "live_mae": 3155923.3946
+      },
+      "ridge": {
+        "recorded_rmse": 1215702.5531,
+        "live_rmse": 1863192.1301,
+        "recorded_mae": 1215702.5531,
+        "live_mae": 1749731.8517
+      },
+      "random_forest": {
+        "recorded_rmse": 32.7623,
+        "live_rmse": 40.0282,
+        "recorded_mae": 32.7371,
+        "live_mae": 39.9896
+      },
+      "hist_gb": {
+        "recorded_rmse": 47.1703,
+        "live_rmse": 68.0167,
+        "recorded_mae": 47.1506,
+        "live_mae": 68.0056
+      },
+      "lightgbm": {
+        "recorded_rmse": 47.1703,
+        "live_rmse": 68.0167,
+        "recorded_mae": 47.1506,
+        "live_mae": 68.0056
+      }
+    }
+  },
+  "sensor_community_pm25_daily_collapse_check": {
+    "recorded_n": 125,
+    "live_n": 128,
+    "recorded_hash": "2ffe34c5e27f2f4652ccef7883564fa1453a05f75c461538711fb284485e93bf",
+    "live_hash": "2924a24fd64a04efe649c903fbd6c52595d3932efe8517e8103991f317249659",
+    "hash_match": false,
+    "split_recorded": {
+      "n_train": 0,
+      "n_calib": 0,
+      "n_test": 0
+    },
+    "split_live": {
+      "n_train": 0,
+      "n_calib": 0,
+      "n_test": 0
+    },
+    "models": {}
+  },
+  "sensor_community_pm10_hourly_primary": {
+    "recorded_n": 125,
+    "live_n": 128,
+    "recorded_hash": "d1ed2e7bb8828e188e47994c277f65ec03779a21bad58967dfe1a6f83f8161a1",
+    "live_hash": "acebb5aec585e1ccca5f070b77466b9bfde68d9046e880cd90c4046b2c87f28a",
+    "hash_match": false,
+    "split_recorded": {
+      "n_train": 15,
+      "n_calib": 8,
+      "n_test": 0
+    },
+    "split_live": {
+      "n_train": 17,
+      "n_calib": 6,
+      "n_test": 0
+    },
+    "models": {}
+  },
+  "sensor_community_pm10_hourly_minimal": {
+    "recorded_n": 125,
+    "live_n": 128,
+    "recorded_hash": "c55ae0d8c2dff5d51ac27d27b55c6cb70028fc7c2b4f53deb783961bfd13db52",
+    "live_hash": "6fd4517eaf72fb90a1df48ea3b8fd29d94431d21015d18879f4c38dcf28f1d26",
+    "hash_match": false,
+    "split_recorded": {
+      "n_train": 27,
+      "n_calib": 10,
+      "n_test": 6
+    },
+    "split_live": {
+      "n_train": 29,
+      "n_calib": 8,
+      "n_test": 8
+    },
+    "models": {
+      "persistence": {
+        "recorded_rmse": 2.4425,
+        "live_rmse": 3.3652,
+        "recorded_mae": 2.1533,
+        "live_mae": 2.6644
+      },
+      "climatology": {
+        "recorded_rmse": 160.2992,
+        "live_rmse": 246.2369,
+        "recorded_mae": 160.2822,
+        "live_mae": 246.2283
+      },
+      "anomaly_persistence": {
+        "recorded_rmse": 177635.4299,
+        "live_rmse": 5946932.8431,
+        "recorded_mae": 177635.4299,
+        "live_mae": 5582776.4713
+      },
+      "ridge": {
+        "recorded_rmse": 2089837.1292,
+        "live_rmse": 3247734.7511,
+        "recorded_mae": 2089837.1292,
+        "live_mae": 3048898.7214
+      },
+      "random_forest": {
+        "recorded_rmse": 79.65,
+        "live_rmse": 87.4686,
+        "recorded_mae": 79.5917,
+        "live_mae": 87.4089
+      },
+      "hist_gb": {
+        "recorded_rmse": 88.7635,
+        "live_rmse": 129.0884,
+        "recorded_mae": 88.7328,
+        "live_mae": 129.0722
+      },
+      "lightgbm": {
+        "recorded_rmse": 88.7635,
+        "live_rmse": 129.0884,
+        "recorded_mae": 88.7328,
+        "live_mae": 129.0722
+      }
+    }
+  },
+  "sensor_community_pm10_daily_collapse_check": {
+    "recorded_n": 125,
+    "live_n": 128,
+    "recorded_hash": "79981c3cdc47ad4487df97bdaf63f22730e3d6f398d75d3edfff98f1c626fd6d",
+    "live_hash": "9a2ec6dd00e4ced0d6960dc3bf4a4b5841fbeabb39579a50697222cbf1a3f2cb",
+    "hash_match": false,
+    "split_recorded": {
+      "n_train": 0,
+      "n_calib": 0,
+      "n_test": 0
+    },
+    "split_live": {
+      "n_train": 0,
+      "n_calib": 0,
+      "n_test": 0
+    },
+    "models": {}
+  }
+}

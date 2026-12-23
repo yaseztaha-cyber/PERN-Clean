@@ -1,0 +1,311 @@
+{
+  "experiment": "sensor_community_pm10_hourly_primary",
+  "label": "hourly_primary",
+  "generated_at": "2026-12-23T14:28:09.770036+00:00",
+  "status": "experimental - not registered, not promoted",
+  "dataset": {
+    "source_type": "sensor_community",
+    "parameter": "pm10",
+    "provenance_allowlist": [
+      "external_observation"
+    ],
+    "sites": [
+      {
+        "latitude": 30.008,
+        "longitude": 31.424,
+        "n": 125,
+        "ts_min": "2026-11-21 23:00:03.395000",
+        "ts_max": "2026-12-23 16:00:02.779000",
+        "median_gap_hours": 0.5,
+        "distinct_target_values": 122,
+        "target_min": 0.0,
+        "target_max": 721.65,
+        "provenance": {
+          "external_observation": 125
+        }
+      }
+    ],
+    "stats": {
+      "rows": 125,
+      "columns": [
+        "ts",
+        "latitude",
+        "longitude",
+        "target",
+        "source_type",
+        "provenance"
+      ],
+      "date_min": "2026-11-21 23:00:03.395000",
+      "date_max": "2026-12-23 16:00:02.779000",
+      "n_sites": 1,
+      "rows_per_site_min": 125,
+      "rows_per_site_max": 125,
+      "sites": [
+        [
+          30.008,
+          31.424
+        ]
+      ],
+      "duplicated_site_ts": 0,
+      "median_gap_days": 0.02084517939814815,
+      "missing": {
+        "ts": 0,
+        "latitude": 0,
+        "longitude": 0,
+        "target": 0,
+        "source_type": 0,
+        "provenance": 0
+      },
+      "missing_frac": {
+        "ts": 0.0,
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "target": 0.0,
+        "source_type": 0.0,
+        "provenance": 0.0
+      }
+    },
+    "artifact_hash_sha256": "d1ed2e7bb8828e188e47994c277f65ec03779a21bad58967dfe1a6f83f8161a1"
+  },
+  "config": {
+    "horizon": 1,
+    "freq": "h",
+    "season": 24,
+    "lag_steps": [
+      1,
+      24
+    ],
+    "roll_steps": [
+      24
+    ],
+    "roll_min_periods": 8,
+    "split_by": "rows"
+  },
+  "split": {
+    "n_train": 15,
+    "n_calib": 8,
+    "n_test": 0,
+    "dropped_missing_feature_rows": 38,
+    "train_origin_max": "2026-11-28 20:00:00",
+    "calib_origin_min": "2026-11-28 22:00:00",
+    "calib_origin_max": "2026-11-29 22:00:00",
+    "test_origin_min": null,
+    "test_origin_max": null,
+    "feature_columns": [
+      "y_origin",
+      "lag1",
+      "lag24",
+      "roll24",
+      "anomaly_origin",
+      "clim_target",
+      "sin_doy_t",
+      "cos_doy_t",
+      "sin_doy_o",
+      "cos_doy_o",
+      "lat",
+      "lon",
+      "sin_hod_t",
+      "cos_hod_t",
+      "sin_hod_o",
+      "cos_hod_o"
+    ],
+    "mase_denominator": 53.4963,
+    "mase_season_steps": 24,
+    "freq": "h",
+    "steps_per_day": 24.0,
+    "split_by": "rows",
+    "lag_steps": [
+      1,
+      24
+    ],
+    "roll_steps": [
+      24
+    ],
+    "roll_min_periods": 8,
+    "rho_anomaly_train": 0.8418
+  },
+  "models": {
+    "persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 8,
+        "mae": 22.185,
+        "rmse": 23.9832,
+        "bias": 13.1987,
+        "mase": 0.4147,
+        "r2": 0.9931
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test_interval": {
+        "coverage": null,
+        "mean_width": null,
+        "qhat_calib": 34.86
+      }
+    },
+    "seasonal_naive": {
+      "kind": "baseline",
+      "calib": {
+        "n": 7,
+        "mae": 455.82,
+        "rmse": 498.7995,
+        "bias": 100.9657,
+        "mase": 8.5206,
+        "r2": -2.253
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test_interval": {
+        "coverage": null,
+        "mean_width": null,
+        "qhat_calib": 649.04
+      }
+    },
+    "climatology": {
+      "kind": "baseline",
+      "calib": {
+        "n": 8,
+        "mae": 234.9935,
+        "rmse": 369.2153,
+        "bias": -229.9152,
+        "mase": 4.3927,
+        "r2": -0.6334
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test_interval": {
+        "coverage": null,
+        "mean_width": null,
+        "qhat_calib": 632.0608
+      }
+    },
+    "anomaly_persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 8,
+        "mae": 136.4407,
+        "rmse": 179.2195,
+        "bias": 110.8791,
+        "mase": 2.5505,
+        "r2": 0.6151
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      },
+      "test_interval": {
+        "coverage": null,
+        "mean_width": null,
+        "qhat_calib": 436.1185
+      }
+    },
+    "ridge": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 8,
+        "mae": 1062.8733,
+        "rmse": 1328.8806,
+        "bias": 1011.6772,
+        "mase": 19.8681,
+        "r2": -20.1592
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    },
+    "random_forest": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 8,
+        "mae": 243.8337,
+        "rmse": 268.2883,
+        "bias": -45.9789,
+        "mase": 4.5579,
+        "r2": 0.1376
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    },
+    "hist_gb": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 8,
+        "mae": 232.4956,
+        "rmse": 351.4314,
+        "bias": -200.1127,
+        "mase": 4.346,
+        "r2": -0.4798
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    },
+    "lightgbm": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 8,
+        "mae": 232.4956,
+        "rmse": 351.4314,
+        "bias": -200.1127,
+        "mase": 4.346,
+        "r2": -0.4798
+      },
+      "test": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null,
+        "mase": null,
+        "r2": null
+      }
+    }
+  },
+  "selected_by_calib_rmse": "random_forest",
+  "selected_refit_test": {
+    "n": 0,
+    "mae": null,
+    "rmse": null,
+    "bias": null,
+    "mase": null,
+    "r2": null
+  },
+  "note": "locked test split has no usable rows after feature construction; test metrics are not estimable"
+}

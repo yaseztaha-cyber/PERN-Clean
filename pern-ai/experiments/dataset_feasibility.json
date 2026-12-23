@@ -1,0 +1,172 @@
+{
+  "generated_at": "2026-12-23T16:13:52.384697+00:00",
+  "database": "pern_clean_dev (read-only SELECTs via app.ml.external_readings)",
+  "source_type": "sensor_community",
+  "parameters": {
+    "pm25": {
+      "raw": {
+        "rows": 234,
+        "sites": [
+          {
+            "latitude": 30.008,
+            "longitude": 31.424,
+            "n": 128,
+            "ts_min": "2026-11-21 23:00:03.395000",
+            "ts_max": "2026-12-23 18:00:03.995000",
+            "median_gap_hours": 0.5,
+            "distinct_target_values": 120,
+            "target_min": 0.0,
+            "target_max": 410.55,
+            "provenance": {
+              "external_observation": 128
+            }
+          },
+          {
+            "latitude": 30.0444,
+            "longitude": 31.2357,
+            "n": 106,
+            "ts_min": "2026-11-15 22:07:05.389000",
+            "ts_max": "2026-12-05 14:36:10.026000",
+            "median_gap_hours": 0.006,
+            "distinct_target_values": 1,
+            "target_min": 43.5,
+            "target_max": 43.5,
+            "provenance": {
+              "unknown": 106
+            }
+          }
+        ],
+        "span_hours": 907.88,
+        "distinct_hour_slots": 96,
+        "hour_slot_coverage_frac": 0.1056,
+        "median_gap_hours": 0.5,
+        "max_gap_hours": 320.0,
+        "gaps_over_24h": 6,
+        "gaps_over_48h": 6,
+        "duplicate_timestamps": 0,
+        "distinct_target_values": 121,
+        "target_min": 0.0,
+        "target_max": 410.55,
+        "target_zero_frac": 0.0085
+      },
+      "external_observation_only": {
+        "rows": 128,
+        "sites": [
+          {
+            "latitude": 30.008,
+            "longitude": 31.424,
+            "n": 128,
+            "ts_min": "2026-11-21 23:00:03.395000",
+            "ts_max": "2026-12-23 18:00:03.995000",
+            "median_gap_hours": 0.5,
+            "distinct_target_values": 120,
+            "target_min": 0.0,
+            "target_max": 410.55,
+            "provenance": {
+              "external_observation": 128
+            }
+          }
+        ],
+        "span_hours": 763.0,
+        "distinct_hour_slots": 85,
+        "hour_slot_coverage_frac": 0.1113,
+        "median_gap_hours": 0.5,
+        "max_gap_hours": 320.0,
+        "gaps_over_24h": 4,
+        "gaps_over_48h": 4,
+        "duplicate_timestamps": 0,
+        "distinct_target_values": 120,
+        "target_min": 0.0,
+        "target_max": 410.55,
+        "target_zero_frac": 0.0156
+      }
+    },
+    "pm10": {
+      "raw": {
+        "rows": 234,
+        "sites": [
+          {
+            "latitude": 30.008,
+            "longitude": 31.424,
+            "n": 128,
+            "ts_min": "2026-11-21 23:00:03.395000",
+            "ts_max": "2026-12-23 18:00:03.995000",
+            "median_gap_hours": 0.5,
+            "distinct_target_values": 125,
+            "target_min": 0.0,
+            "target_max": 721.65,
+            "provenance": {
+              "external_observation": 128
+            }
+          },
+          {
+            "latitude": 30.0444,
+            "longitude": 31.2357,
+            "n": 106,
+            "ts_min": "2026-11-15 22:07:05.389000",
+            "ts_max": "2026-12-05 14:36:10.026000",
+            "median_gap_hours": 0.006,
+            "distinct_target_values": 1,
+            "target_min": 65.0,
+            "target_max": 65.0,
+            "provenance": {
+              "unknown": 106
+            }
+          }
+        ],
+        "span_hours": 907.88,
+        "distinct_hour_slots": 96,
+        "hour_slot_coverage_frac": 0.1056,
+        "median_gap_hours": 0.5,
+        "max_gap_hours": 320.0,
+        "gaps_over_24h": 6,
+        "gaps_over_48h": 6,
+        "duplicate_timestamps": 0,
+        "distinct_target_values": 126,
+        "target_min": 0.0,
+        "target_max": 721.65,
+        "target_zero_frac": 0.0085
+      },
+      "external_observation_only": {
+        "rows": 128,
+        "sites": [
+          {
+            "latitude": 30.008,
+            "longitude": 31.424,
+            "n": 128,
+            "ts_min": "2026-11-21 23:00:03.395000",
+            "ts_max": "2026-12-23 18:00:03.995000",
+            "median_gap_hours": 0.5,
+            "distinct_target_values": 125,
+            "target_min": 0.0,
+            "target_max": 721.65,
+            "provenance": {
+              "external_observation": 128
+            }
+          }
+        ],
+        "span_hours": 763.0,
+        "distinct_hour_slots": 85,
+        "hour_slot_coverage_frac": 0.1113,
+        "median_gap_hours": 0.5,
+        "max_gap_hours": 320.0,
+        "gaps_over_24h": 4,
+        "gaps_over_48h": 4,
+        "duplicate_timestamps": 0,
+        "distinct_target_values": 125,
+        "target_min": 0.0,
+        "target_max": 721.65,
+        "target_zero_frac": 0.0156
+      }
+    }
+  },
+  "leakage_risks": [
+    "observed_at is NULL for every sensor_community row, so the ingestion timestamp is used as observation time: late/clock-skewed ingestion would reorder the series (unverifiable from the data alone).",
+    "One site (30.0444, 31.2357) has provenance 'unknown' with constant placeholder values (pm25=43.5, pm10=65); training on it would fit a constant. The experiment scripts filter provenance=external_observation.",
+    "The real station appears under two longitudes (31.424 pm-bearing, 31.426 temperature/pressure only); features are pooled per site.",
+    "model_lab._site_frames floors timestamps to the hour and averages all observations inside that hour, so the origin value includes the rest of the origin hour (effective issue time = end of hour). With horizon>=1 the target hour never overlaps the origin hour, but a horizon=0 experiment would leak the target into its own feature.",
+    "Multi-day gaps + row-quantile splits can place calibration/test inside a gap; the split is still strictly chronological, never random.",
+    "Single site: site lat/lon features are constant, so no spatial generalization can be measured and geographic holdout is empty."
+  ],
+  "conclusion": "Feasible for a negative-result audit only: one real site, 11.1% of hourly slots observed over 763 h, max gap 320 h, median gap 0.5 h. The locked-test split has at most 8 rows. No credible model can be trained or validated on this series; model_registry stays empty."
+}

@@ -1,0 +1,652 @@
+{
+  "available": true,
+  "tables": {},
+  "counts": {
+    "sensor_readings": 17,
+    "device_readings": 1431,
+    "demo_readings": 40,
+    "devices": 13,
+    "agri_fields": 2,
+    "agri_field_index_observations": 7,
+    "external_readings": 1097,
+    "virtual_sensors": 9,
+    "feature_vectors": 0,
+    "agri_forecast_runs": 2,
+    "model_registry": 0,
+    "wind_trajectories": 682
+  },
+  "provenance": {
+    "sensor_readings": [
+      {
+        "p": "measured",
+        "st": "physical",
+        "n": 9,
+        "devices": 1
+      },
+      {
+        "p": "measured",
+        "st": "measured",
+        "n": 3,
+        "devices": 3
+      },
+      {
+        "p": "physical",
+        "st": "physical",
+        "n": 3,
+        "devices": 2
+      },
+      {
+        "p": "unknown",
+        "st": "unknown",
+        "n": 2,
+        "devices": 1
+      }
+    ],
+    "device_readings": [
+      {
+        "p": "unknown",
+        "st": "unknown",
+        "n": 738,
+        "devices": 2
+      },
+      {
+        "p": "unknown",
+        "st": "measured",
+        "n": 681,
+        "devices": 3
+      },
+      {
+        "p": "measured",
+        "st": "measured",
+        "n": 12,
+        "devices": 3
+      }
+    ]
+  },
+  "per_device": [
+    {
+      "device_id": "copilot-seeded",
+      "n": 1414,
+      "distinct_ts": 1414,
+      "distinct_payloads": 2,
+      "mn": "2026-11-14 15:11:56.904059",
+      "mx": "2026-12-23 16:26:06.576664"
+    },
+    {
+      "device_id": "pern-esp32-01",
+      "n": 10,
+      "distinct_ts": 10,
+      "distinct_payloads": 3,
+      "mn": "2026-11-17 00:25:27.331803",
+      "mx": "2026-11-24 18:22:52.210881"
+    },
+    {
+      "device_id": "subagentf-live-dev",
+      "n": 3,
+      "distinct_ts": 3,
+      "distinct_payloads": 3,
+      "mn": "2026-12-23 15:58:08.371048",
+      "mx": "2026-12-23 15:58:47.169813"
+    },
+    {
+      "device_id": "integration-esp32",
+      "n": 2,
+      "distinct_ts": 2,
+      "distinct_payloads": 1,
+      "mn": "2026-11-16 01:21:28.206582",
+      "mx": "2026-11-16 01:21:28.269962"
+    },
+    {
+      "device_id": "integration-dedupe",
+      "n": 1,
+      "distinct_ts": 1,
+      "distinct_payloads": 1,
+      "mn": "2026-11-16 01:26:28.288754",
+      "mx": "2026-11-16 01:26:28.288754"
+    },
+    {
+      "device_id": "subagentf-mqtt-dev",
+      "n": 1,
+      "distinct_ts": 1,
+      "distinct_payloads": 1,
+      "mn": "2026-12-23 15:34:28.472921",
+      "mx": "2026-12-23 15:34:28.472921"
+    }
+  ],
+  "physical_key_frequency": {
+    "tmp": {
+      "n": 1444,
+      "frac_of_physical_rows": 0.9972,
+      "devices": [
+        "ESP32-Cairo-001",
+        "copilot-seeded",
+        "integration-dedupe",
+        "integration-esp32",
+        "pern-esp32-01",
+        "subagentf-live-dev",
+        "subagentf-mqtt-dev"
+      ],
+      "n_distinct_values_capped500": 9
+    },
+    "pm25": {
+      "n": 1421,
+      "frac_of_physical_rows": 0.9814,
+      "devices": [
+        "ESP32-Cairo-001",
+        "copilot-seeded",
+        "integration-dedupe",
+        "integration-esp32",
+        "subagentf-live-dev"
+      ],
+      "n_distinct_values_capped500": 7
+    },
+    "co2": {
+      "n": 1418,
+      "frac_of_physical_rows": 0.9793,
+      "devices": [
+        "copilot-seeded",
+        "subagentf-live-dev",
+        "subagentf-mqtt-dev"
+      ],
+      "n_distinct_values_capped500": 4
+    },
+    "hum": {
+      "n": 26,
+      "frac_of_physical_rows": 0.018,
+      "devices": [
+        "ESP32-Cairo-001",
+        "integration-dedupe",
+        "integration-esp32",
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 5
+    },
+    "ph_raw": {
+      "n": 15,
+      "frac_of_physical_rows": 0.0104,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "tds_raw": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "dht22_ok": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "dust_raw": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "mq135_raw": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "ph_calibrated": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "tds_voltage_v": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "dust_voltage_v": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "mq135_voltage_v": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "ph_adc_voltage_v": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "ph_board_output_voltage_v": {
+      "n": 13,
+      "frac_of_physical_rows": 0.009,
+      "devices": [
+        "pern-esp32-01"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "pm10": {
+      "n": 5,
+      "frac_of_physical_rows": 0.0035,
+      "devices": [
+        "ESP32-Cairo-001",
+        "integration-dedupe",
+        "integration-esp32"
+      ],
+      "n_distinct_values_capped500": 4
+    },
+    "o3": {
+      "n": 2,
+      "frac_of_physical_rows": 0.0014,
+      "devices": [
+        "ESP32-Cairo-001"
+      ],
+      "n_distinct_values_capped500": 2
+    },
+    "no2": {
+      "n": 2,
+      "frac_of_physical_rows": 0.0014,
+      "devices": [
+        "ESP32-Cairo-001"
+      ],
+      "n_distinct_values_capped500": 2
+    },
+    "subagentf_alert_probe": {
+      "n": 2,
+      "frac_of_physical_rows": 0.0014,
+      "devices": [
+        "subagentf-live-dev"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "ph": {
+      "n": 2,
+      "frac_of_physical_rows": 0.0014,
+      "devices": [
+        "integration-esp32"
+      ],
+      "n_distinct_values_capped500": 1
+    },
+    "tds": {
+      "n": 2,
+      "frac_of_physical_rows": 0.0014,
+      "devices": [
+        "integration-esp32"
+      ],
+      "n_distinct_values_capped500": 1
+    }
+  },
+  "physical_rows_total": 1448,
+  "virtual_sensor_pairs": {
+    "vco2": {
+      "target_key": "co2",
+      "required_inputs": [
+        "mq",
+        "tmp",
+        "hum"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vpm25": {
+      "target_key": "pm25",
+      "required_inputs": [
+        "mq",
+        "hum",
+        "tmp"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vdo": {
+      "target_key": "dO",
+      "required_inputs": [
+        "wT",
+        "ph",
+        "tds"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vph": {
+      "target_key": "ph",
+      "required_inputs": [
+        "dO",
+        "wT",
+        "tds"
+      ],
+      "disabled_estimator": true,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vnh3": {
+      "target_key": "nh3",
+      "required_inputs": [
+        "ph",
+        "wT"
+      ],
+      "disabled_estimator": false,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    },
+    "vtb": {
+      "target_key": "tb",
+      "required_inputs": [
+        "tds",
+        "dO",
+        "ph",
+        "wT"
+      ],
+      "disabled_estimator": true,
+      "eligible_pairs": 0,
+      "unknown_provenance_pairs": 0,
+      "simulated_pairs": 0,
+      "eligible_pairs_mq_alias": 0
+    }
+  },
+  "external_by_source": {
+    "sentinel_5p": {
+      "n": 220,
+      "with_observed_at": 218,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 0,
+      "provenance": {
+        "external_observation": 94,
+        "unknown": 126
+      }
+    },
+    "power": {
+      "n": 222,
+      "with_observed_at": 220,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 220,
+      "provenance": {
+        "external_observation": 94,
+        "unknown": 128
+      }
+    },
+    "sensor_community": {
+      "n": 239,
+      "with_observed_at": 0,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 0,
+      "provenance": {
+        "external_observation": 133,
+        "unknown": 106
+      }
+    },
+    "nasa_firms": {
+      "n": 100,
+      "with_observed_at": 0,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 0,
+      "provenance": {
+        "unknown": 100
+      }
+    },
+    "waqi": {
+      "n": 114,
+      "with_observed_at": 0,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 0,
+      "provenance": {
+        "unknown": 114
+      }
+    },
+    "openaq": {
+      "n": 106,
+      "with_observed_at": 0,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 0,
+      "provenance": {
+        "unknown": 106
+      }
+    },
+    "cams": {
+      "n": 96,
+      "with_observed_at": 0,
+      "with_virtual_sensor_id": 0,
+      "rows_with_sentinel_minus999": 0,
+      "provenance": {
+        "unknown": 96
+      }
+    }
+  },
+  "external_virtual_sensor_id_nonnull": 0,
+  "virtual_sensors_table": [
+    {
+      "source_type": "sensor_community",
+      "n": 3
+    },
+    {
+      "source_type": "nasa_firms",
+      "n": 1
+    },
+    {
+      "source_type": "cams",
+      "n": 1
+    },
+    {
+      "source_type": "power",
+      "n": 1
+    },
+    {
+      "source_type": "sentinel_5p",
+      "n": 1
+    },
+    {
+      "source_type": "waqi",
+      "n": 1
+    },
+    {
+      "source_type": "openaq",
+      "n": 1
+    }
+  ],
+  "virtual_sensors_rows": [
+    {
+      "id": 1,
+      "source_type": "sentinel_5p",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "no2",
+        "o3",
+        "so2",
+        "co",
+        "ch4",
+        "pm25",
+        "pm10",
+        "aerosol_index"
+      ],
+      "source_id": "sentinel_5p_1798034401282",
+      "last_reading_at": "2026-12-23 16:00:01.862896"
+    },
+    {
+      "id": 2,
+      "source_type": "power",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "temperature",
+        "temperature_max",
+        "temperature_min",
+        "precipitation",
+        "humidity",
+        "wind_speed",
+        "precipitation_today"
+      ],
+      "source_id": "power_1798034402111",
+      "last_reading_at": "2026-12-23 16:00:02.115697"
+    },
+    {
+      "id": 13,
+      "source_type": "waqi",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "o3",
+        "no2",
+        "so2",
+        "co",
+        "aqi",
+        "temperature",
+        "humidity",
+        "pressure",
+        "wind"
+      ],
+      "source_id": "waqi_1796474169938",
+      "last_reading_at": "2026-12-05 14:36:09.941005"
+    },
+    {
+      "id": 14,
+      "source_type": "openaq",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "no2",
+        "o3",
+        "so2",
+        "co"
+      ],
+      "source_id": "openaq_1796474169944",
+      "last_reading_at": "2026-12-05 14:36:09.947384"
+    },
+    {
+      "id": 15,
+      "source_type": "sensor_community",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "temperature",
+        "humidity",
+        "pressure"
+      ],
+      "source_id": "sensor_community_1796474170026",
+      "last_reading_at": "2026-12-05 14:36:10.028392"
+    },
+    {
+      "id": 16,
+      "source_type": "nasa_firms",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "frp",
+        "brightness",
+        "confidence",
+        "acq_date"
+      ],
+      "source_id": "nasa_firms_1796474170032",
+      "last_reading_at": "2026-12-05 14:36:10.034728"
+    },
+    {
+      "id": 24,
+      "source_type": "cams",
+      "latitude": "30.044400",
+      "longitude": "31.235700",
+      "grid_cell": "3004_3124",
+      "parameters": [
+        "pm25",
+        "pm10",
+        "no2",
+        "o3",
+        "so2"
+      ],
+      "source_id": "cams_1796474170925",
+      "last_reading_at": "2026-12-05 14:36:10.927291"
+    },
+    {
+      "id": 427,
+      "source_type": "sensor_community",
+      "latitude": "30.008000",
+      "longitude": "31.426000",
+      "grid_cell": "3001_3143",
+      "parameters": [
+        "temperature",
+        "pressure"
+      ],
+      "source_id": "sensor_community_1795291204244",
+      "last_reading_at": "2026-11-21 22:00:04.247425"
+    },
+    {
+      "id": 445,
+      "source_type": "sensor_community",
+      "latitude": "30.008000",
+      "longitude": "31.424000",
+      "grid_cell": "3001_3142",
+      "parameters": [
+        "pm25",
+        "pm10"
+      ],
+      "source_id": "sensor_community_1798034402779",
+      "last_reading_at": "2026-12-23 16:00:02.783227"
+    }
+  ],
+  "ndvi": [
+    {
+      "index_type": "NDVI",
+      "quality_status": "usable",
+      "n": 6,
+      "fields": 2,
+      "mn": "2024-11-01 02:00:00",
+      "mx": "2026-12-18 08:44:41.025000"
+    },
+    {
+      "index_type": "NDVI",
+      "quality_status": "partial",
+      "n": 1,
+      "fields": 1,
+      "mn": "2026-12-01 08:42:29.024000",
+      "mx": "2026-12-01 08:42:29.024000"
+    }
+  ]
+}

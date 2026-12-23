@@ -1,0 +1,16 @@
+{
+  "name": "pern-clean",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PERN-Clean: isolated successor of the PERN environmental intelligence platform",
+  "scripts": {
+    "dev:backend": "npm --prefix pern-backend start",
+    "dev:frontend": "npm --prefix pern-frontend run dev",
+    "dev:ai": "pern-ai\\.venv\\Scripts\\python pern-ai\\run_server.py --port 8013 --host 127.0.0.1",
+    "test:backend": "npm --prefix pern-backend test",
+    "test:ai": "pern-ai\\.venv\\Scripts\\python -m pytest pern-ai\\tests -q",
+    "typecheck:frontend": "npm --prefix pern-frontend run typecheck",
+    "build:frontend": "npm --prefix pern-frontend run build",
+    "migrate": "npm --prefix pern-backend run migrate"
+  }
+}
