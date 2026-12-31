@@ -295,6 +295,8 @@ describe('alerts (ship-path)', () => {
   });
 
   it('POST /history/:id/acknowledge acknowledges an alert', async () => {
+    // Tenant-scoped acknowledgement checks alert ownership in alert_history first.
+    vi.spyOn(db.pool, 'query').mockResolvedValue({ rows: [{ id: 'h1' }] });
     vi.spyOn(db, 'acknowledgeAlertHistory').mockResolvedValue({});
     const res = await request(appWithIngest(alertsRouter, '/api/alerts', 'viewer'))
       .post('/api/alerts/history/h1/acknowledge').send({ note: 'acknowledged' });

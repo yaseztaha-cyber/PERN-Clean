@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import math
 import os
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 import rasterio
@@ -77,29 +79,84 @@ def resolve_storage_path(storage_path):
     return real if contained else None
 
 
+def assert_isolated_database_url(url):
+    """Fail-closed identity check for a pern-ai database connection string.
+
+    pern-ai is a sidecar of the clean backend and must never read from (or
+    write to) the original PERN database. The backend enforces the same rule in
+    ``pern-backend/models/connection.js``; this mirrors it for the Python
+    service:
+
+      * an empty/missing URL is an error (no historical default),
+      * only postgres URIs are accepted (a DSN/other scheme cannot be vetted),
+      * the original database is refused by SHA-256 fingerprint (host|port|db)
+        and by its historical name ``pern_db``,
+      * ``PERN_REQUIRED_DB_NAME``, when set, pins the accepted database name.
+
+    ``PERN_ALLOW_FOREIGN_DB=1`` is the explicit operator override used for an
+    intentional non-original database (never for the original one, which the
+    fingerprint still refuses first). Returns the URL unchanged when accepted.
+    """
+    if not url or not str(url).strip():
+        raise RuntimeError(
+            "[DB] No database configured for pern-ai: set DATABASE_URL "
+            "(environment or pern-backend/.env); refusing a historical default"
+        )
+    url = str(url).strip()
+    if os.environ.get("PERN_ALLOW_FOREIGN_DB") == "1":
+        return url
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql"):
+        raise RuntimeError(
+            f"[DB] Refusing non-PostgreSQL connection string (scheme={parts.scheme!r})"
+        )
+    db_name = unquote(parts.path.lstrip("/"))
+    if not db_name:
+        raise RuntimeError("[DB] Refusing database URL without a database name")
+    host_key = "{}|{}|{}".format(parts.hostname or "", parts.port or 5432, db_name)
+    fingerprint = (os.environ.get("PERN_ORIGINAL_DB_FINGERPRINT") or "").strip().lower()
+    if fingerprint and hashlib.sha256(host_key.encode("utf-8")).hexdigest() == fingerprint:
+        raise RuntimeError(
+            "[DB] Refusing to connect to the ORIGINAL PERN database "
+            "(host|port|database fingerprint match)"
+        )
+    if db_name == "pern_db":
+        raise RuntimeError(
+            "[DB] Refusing to connect to the historical PERN database 'pern_db'"
+        )
+    required = (os.environ.get("PERN_REQUIRED_DB_NAME") or "").strip()
+    if required and db_name != required:
+        raise RuntimeError(
+            f"[DB] Database {db_name!r} is not the required isolated database {required!r}"
+        )
+    return url
+
+
 def database_url(env_path=None):
     """DATABASE_URL from the environment, else from ``pern-backend/.env``.
 
     pern-ai is a sidecar of the backend, so the backend's config is the
-    single source of truth for the connection string. The historical local
-    default is kept only as a last resort.
+    single source of truth for the connection string. The resolved URL is
+    validated by :func:`assert_isolated_database_url`: missing configuration
+    and the original PERN database fail closed instead of falling back to the
+    historical ``pern_db`` default.
     """
     url = os.environ.get("DATABASE_URL")
-    if url:
-        return url
-    path = env_path or os.path.join(_repo_root(), "pern-backend", ".env")
-    try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                if key.strip() == "DATABASE_URL":
-                    return value.strip().strip('"').strip("'") or None
-    except OSError:
-        pass
-    return "postgresql://pern:pern_secret@localhost:5432/pern_db"
+    if not url:
+        path = env_path or os.path.join(_repo_root(), "pern-backend", ".env")
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    key, value = line.split("=", 1)
+                    if key.strip() == "DATABASE_URL":
+                        url = value.strip().strip('"').strip("'") or None
+                        break
+        except OSError:
+            pass
+    return assert_isolated_database_url(url)
 
 
 NDVI_STOPS = [(-1.0, (139, 69, 19)), (0.0, (255, 255, 0)), (0.2, (173, 255, 47)), (0.5, (34, 139, 34)), (1.0, (0, 100, 0))]

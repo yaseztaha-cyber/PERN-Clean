@@ -1,0 +1,399 @@
+{
+  "experiment": "nasa_power_t2m_h30_temporal_secondary",
+  "label": "h30_temporal_secondary",
+  "generated_at": "2026-12-23T18:40:06.688747+00:00",
+  "status": "experimental - not registered as production, not promoted",
+  "dataset": {
+    "dataset_id": "nasa_power_t2m_5y_nile_delta",
+    "path": "experiments\\nasa_power_t2m\\nasa_power_t2m_frame.csv",
+    "sha256": "5c8416d756f51352db647469a8e7b55bb3a27c362dc676d07e9a1c2b32a59e72",
+    "rows": 29168,
+    "target": "target",
+    "source": "NASA POWER daily point API (MERRA-2 reanalysis; fetched by make_history_dataset.py)",
+    "provenance": "external_reanalysis",
+    "units": {
+      "target": "degC",
+      "temperature": "degC",
+      "humidity": "%",
+      "wind_speed": "m/s",
+      "precipitation": "mm/day"
+    },
+    "columns": [
+      "ts",
+      "latitude",
+      "longitude",
+      "target",
+      "temperature",
+      "temperature_max",
+      "temperature_min",
+      "humidity",
+      "wind_speed",
+      "precipitation"
+    ],
+    "stats": {
+      "rows": 29168,
+      "columns": [
+        "ts",
+        "latitude",
+        "longitude",
+        "target",
+        "temperature",
+        "temperature_max",
+        "temperature_min",
+        "humidity",
+        "wind_speed",
+        "precipitation"
+      ],
+      "target_missing": 0,
+      "target_missing_frac": 0.0,
+      "target_sentinel_count": 0,
+      "target_stats": {
+        "min": 5.8,
+        "max": 35.4,
+        "mean": 22.425828647833246,
+        "std": 6.229353523779331
+      },
+      "ts_min": "2021-08-11 00:00:00",
+      "ts_max": "2026-08-07 00:00:00",
+      "n_sites": 16,
+      "duplicated_site_ts": 0,
+      "rows_per_site": {
+        "min": 1823,
+        "max": 1823
+      },
+      "median_gap_days": 1.0,
+      "max_gap_days": 1.0,
+      "mean_daily_coverage_frac": 1.0,
+      "target_is_next_temperature_frac": 0.0041,
+      "missing_frac": {}
+    },
+    "notes": "16 grid sites, 5 years, daily. Target relabelled to same-day T2M so a horizon-1 experiment predicts the next day from origin-day features.",
+    "created_at": "2026-12-23T18:17:46.160319+00:00",
+    "record_id": "nasa_power_t2m_5y_nile_delta@5c8416d756f5"
+  },
+  "task": {
+    "target_column": "target",
+    "target": "next-day daily-mean 2 m air temperature (T2M, degC)",
+    "horizon_days": 30,
+    "issue_time": "end of the origin day (same-day observations are known)",
+    "frequency": "1 day"
+  },
+  "leakage_guards": [
+    "Target is T2M(d+1); every feature comes from day d or earlier (trailing lag/rolling means) or from the calendar of the target day.",
+    "The shipped next-day 'target' column of the CSV is dropped at origin: keeping it would put T2M(d+1) in the features.",
+    "data/nwp_era5.csv is NOT used as a feature: it is a reanalysis for the target date, not an issued forecast (model_lab documents the same exclusion).",
+    "Climatology/normals, rho and the MASE denominator are fitted on each site's train slice only; splits are strictly chronological (row quantiles), never random.",
+    "Spatial holdout sites are excluded from training, calibration and pooled normals; their locked tail is the test set.",
+    "NASA POWER is a reanalysis/assimilated product on a 0.5 degree grid, not a station observation: skill here is not station-level skill."
+  ],
+  "config": {
+    "horizon": 30,
+    "freq": "D",
+    "season": 365,
+    "lag_steps": [
+      1,
+      7,
+      30
+    ],
+    "roll_steps": [
+      7,
+      30
+    ],
+    "aux_cols": [
+      "temperature",
+      "temperature_max",
+      "temperature_min",
+      "humidity",
+      "wind_speed",
+      "precipitation"
+    ],
+    "split_by": "rows",
+    "candidates": [
+      "ridge",
+      "random_forest",
+      "hist_gb",
+      "lightgbm"
+    ]
+  },
+  "run_id": "run_a06fb1ab0fdb1e2a",
+  "duration_s": 303.67,
+  "artifact_path": "D:\\YASEZ_HOME\\projects\\PERN-Clean\\pern-ai\\models\\model_lab\\artifacts\\run_a06fb1ab0fdb1e2a_ridge.joblib",
+  "split": {
+    "n_train": 17008,
+    "n_calib": 5840,
+    "n_test": 5360,
+    "dropped_missing_feature_rows": 480,
+    "train_origin_max": "2024-08-07 00:00:00",
+    "calib_origin_min": "2024-08-08 00:00:00",
+    "calib_origin_max": "2025-08-07 00:00:00",
+    "test_origin_min": "2025-08-08 00:00:00",
+    "test_origin_max": "2026-07-08 00:00:00",
+    "feature_columns": [
+      "y_origin",
+      "lag1",
+      "lag7",
+      "lag30",
+      "roll7",
+      "roll30",
+      "anomaly_origin",
+      "clim_target",
+      "sin_doy_t",
+      "cos_doy_t",
+      "sin_doy_o",
+      "cos_doy_o",
+      "lat",
+      "lon",
+      "origin_temperature",
+      "origin_temperature_max",
+      "origin_temperature_min",
+      "origin_humidity",
+      "origin_wind_speed",
+      "origin_precipitation"
+    ],
+    "mase_denominator": 1.9606,
+    "mase_season_steps": 365,
+    "freq": "D",
+    "steps_per_day": 1.0,
+    "split_by": "rows",
+    "lag_steps": [
+      1,
+      7,
+      30
+    ],
+    "roll_steps": [
+      7,
+      30
+    ],
+    "roll_min_periods": null,
+    "rho_anomaly_train": 0.0
+  },
+  "models": {
+    "persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 5840,
+        "mae": 3.3386,
+        "rmse": 4.178,
+        "bias": 0.0229,
+        "mase": 1.7028,
+        "r2": 0.5233
+      },
+      "test": {
+        "n": 5360,
+        "mae": 3.1287,
+        "rmse": 3.7985,
+        "bias": -0.039,
+        "mase": 1.5958,
+        "r2": 0.5237
+      },
+      "test_interval": {
+        "coverage": 0.9043,
+        "mean_width": 12.22,
+        "qhat_calib": 6.11
+      }
+    },
+    "seasonal_naive": {
+      "kind": "baseline",
+      "calib": {
+        "n": 5840,
+        "mae": 2.1229,
+        "rmse": 2.7027,
+        "bias": 0.7991,
+        "mase": 1.0828,
+        "r2": 0.8005
+      },
+      "test": {
+        "n": 5360,
+        "mae": 1.9275,
+        "rmse": 2.5988,
+        "bias": -0.0683,
+        "mase": 0.9831,
+        "r2": 0.777
+      },
+      "test_interval": {
+        "coverage": 0.9101,
+        "mean_width": 8.86,
+        "qhat_calib": 4.43
+      }
+    },
+    "climatology": {
+      "kind": "baseline",
+      "calib": {
+        "n": 5840,
+        "mae": 1.5136,
+        "rmse": 2.0348,
+        "bias": -0.0539,
+        "mase": 0.772,
+        "r2": 0.8869
+      },
+      "test": {
+        "n": 5360,
+        "mae": 1.42,
+        "rmse": 1.9352,
+        "bias": -0.0563,
+        "mase": 0.7243,
+        "r2": 0.8764
+      },
+      "test_interval": {
+        "coverage": 0.9151,
+        "mean_width": 6.3485,
+        "qhat_calib": 3.1742
+      }
+    },
+    "anomaly_persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 5840,
+        "mae": 2.0919,
+        "rmse": 2.4844,
+        "bias": 1.5358,
+        "mase": 1.0669,
+        "r2": 0.8314
+      },
+      "test": {
+        "n": 5360,
+        "mae": 2.6097,
+        "rmse": 2.9603,
+        "bias": 2.2455,
+        "mase": 1.3311,
+        "r2": 0.7107
+      },
+      "test_interval": {
+        "coverage": 0.817,
+        "mean_width": 7.7335,
+        "qhat_calib": 3.8668
+      }
+    },
+    "ridge": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 5840,
+        "mae": 1.7172,
+        "rmse": 2.1662,
+        "bias": 0.605,
+        "mase": 0.8758,
+        "r2": 0.8719
+      },
+      "test": {
+        "n": 5360,
+        "mae": 1.744,
+        "rmse": 2.1614,
+        "bias": 0.9013,
+        "mase": 0.8895,
+        "r2": 0.8458
+      },
+      "test_interval": {
+        "coverage": 0.9007,
+        "mean_width": 6.6283,
+        "qhat_calib": 3.3141
+      }
+    },
+    "random_forest": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 5840,
+        "mae": 1.7406,
+        "rmse": 2.2546,
+        "bias": 0.2453,
+        "mase": 0.8878,
+        "r2": 0.8612
+      },
+      "test": {
+        "n": 5360,
+        "mae": 1.7023,
+        "rmse": 2.2237,
+        "bias": 0.1544,
+        "mase": 0.8683,
+        "r2": 0.8368
+      },
+      "test_interval": {
+        "coverage": 0.9056,
+        "mean_width": 7.224,
+        "qhat_calib": 3.612
+      }
+    },
+    "hist_gb": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 5840,
+        "mae": 1.6852,
+        "rmse": 2.1967,
+        "bias": 0.2372,
+        "mase": 0.8595,
+        "r2": 0.8682
+      },
+      "test": {
+        "n": 5360,
+        "mae": 1.6737,
+        "rmse": 2.1677,
+        "bias": 0.2202,
+        "mase": 0.8536,
+        "r2": 0.8449
+      },
+      "test_interval": {
+        "coverage": 0.903,
+        "mean_width": 7.0279,
+        "qhat_calib": 3.514
+      }
+    },
+    "lightgbm": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 5840,
+        "mae": 1.6837,
+        "rmse": 2.1929,
+        "bias": 0.2399,
+        "mase": 0.8588,
+        "r2": 0.8687
+      },
+      "test": {
+        "n": 5360,
+        "mae": 1.687,
+        "rmse": 2.186,
+        "bias": 0.2349,
+        "mase": 0.8604,
+        "r2": 0.8422
+      },
+      "test_interval": {
+        "coverage": 0.905,
+        "mean_width": 7.0705,
+        "qhat_calib": 3.5352
+      }
+    }
+  },
+  "selected_by_calib_rmse": "ridge",
+  "selected_refit_test": {
+    "n": 5360,
+    "mae": 1.4594,
+    "rmse": 1.9439,
+    "bias": 0.1901,
+    "mase": 0.7443,
+    "r2": 0.8752,
+    "interval_coverage": 0.925,
+    "interval_mean_width": 6.6282
+  },
+  "best_baseline_on_locked_test": {
+    "model": "climatology",
+    "test": {
+      "n": 5360,
+      "mae": 1.42,
+      "rmse": 1.9352,
+      "bias": -0.0563,
+      "mase": 0.7243,
+      "r2": 0.8764
+    }
+  },
+  "best_candidate_on_locked_test": {
+    "model": "ridge",
+    "test": {
+      "n": 5360,
+      "mae": 1.744,
+      "rmse": 2.1614,
+      "bias": 0.9013,
+      "mase": 0.8895,
+      "r2": 0.8458
+    }
+  },
+  "note": null,
+  "notes": "secondary horizon: 30 days ahead"
+}

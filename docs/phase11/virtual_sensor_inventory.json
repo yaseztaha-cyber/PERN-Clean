@@ -1,0 +1,96 @@
+{
+  "metadata": {
+    "title": "PERN Virtual Sensor Inventory — Phase 11 Preparation Audit",
+    "generated": "2026-12-30",
+    "repository": "D:\\YASEZ_HOME\\projects\\PERN-Clean",
+    "baseline_commit": "4757804",
+    "database": "pern_clean_dev",
+    "model_registry_rows": 0,
+    "categories": ["ml_virtual_sensor", "spatial_estimation", "derived_indicator", "forecasting", "satellite_external_product", "experimental_proxy"],
+    "statuses": ["production_verified", "implemented_constrained", "experimental", "disabled", "catalogued_only"],
+    "sources": ["track-a-implementation.md", "track-b-data.md", "track-c-discovery.md", "track-c-full.md", "track-d-architecture.md"],
+    "notes": "Counts rechecked 2026-12-29/30. rSquared values in frontend metadata are project-defined illustrative anchors, NOT validation metrics. paired_estimate = same-record co-occurring rows in pern_clean_dev unless stated. Track C (subagent) ranked CAMS calibration A provisional on aligned pairs; Track B resolved aligned pairs ~0, consolidated classification = B. Stored 'sentinel_5p' records are CAMS via Open-Meteo Air Quality API, not TROPOMI (verified in sentinel5p-source.js)."
+  },
+  "existing_sensors": [
+    {"id": "vhi", "name": "Heat Index", "target": "heat_index", "domain": "thermal", "unit": "degC", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "pern-backend/services/derived-virtual-forecast.js (Rothfusz) + FE tier1", "api": "POST /api/forecast/virtual-sensor; GET /api/derived-forecast/eligibility", "frontend": "VirtualSensors.tsx (tier1)", "inputs": ["tmp", "hum"], "eligibility": "same-record tmp+hum", "paired_estimate": 13, "calibration": null, "uncertainty": "uncalibrated envelope (backend)", "artifact": null, "evaluation": "formula unit tests only; no local validation"},
+    {"id": "vat", "name": "Apparent Temperature", "target": "apparent_temperature", "domain": "thermal", "unit": "degC", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "derived-virtual-forecast.js (Steadman) + FE tier1", "api": "POST /api/forecast/virtual-sensor", "frontend": "VirtualSensors.tsx", "inputs": ["tmp", "hum", "wind(optional)"], "paired_estimate": 13, "artifact": null, "evaluation": "formula tests only"},
+    {"id": "vwbgt", "name": "Wet Bulb Globe Temperature", "target": "wbgt", "domain": "thermal", "unit": "degC", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "DIVERGENT: backend Stull+globe vs FE BOM sWBGT shade-only", "api": "POST /api/forecast/virtual-sensor", "frontend": "VirtualSensors.tsx", "inputs": ["tmp", "hum", "solar(optional,backend)"], "paired_estimate": 13, "defect": "same id, different sensor backend vs frontend — reconcile in Phase 11 Group 1"},
+    {"id": "vvpd", "name": "Vapor Pressure Deficit", "target": "vpd", "domain": "agricultural", "unit": "kPa", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "derived-virtual-forecast.js + FE tier1 (FAO-56 es)", "inputs": ["tmp", "hum"], "paired_estimate": 13, "artifact": null},
+    {"id": "vah", "name": "Absolute Humidity", "target": "absolute_humidity", "domain": "thermal", "unit": "g/m3", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "derived-virtual-forecast.js (psychrometric, 100x bug fixed P9) + FE tier1", "inputs": ["tmp", "hum"], "paired_estimate": 13, "artifact": null},
+    {"id": "vdp", "name": "Dew Point", "target": "dew_point", "domain": "thermal", "unit": "degC", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE tier1 only (Magnus) — no backend twin", "frontend": "VirtualSensors.tsx", "inputs": ["tmp", "hum"], "paired_estimate": 13},
+    {"id": "vfp", "name": "Frost Point", "target": "frost_point", "domain": "thermal", "unit": "degC", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE tier1 only (Magnus ice)", "inputs": ["tmp", "hum"], "paired_estimate": 13},
+    {"id": "vcb", "name": "Cloud Base", "target": "cloud_base_height", "domain": "environmental", "unit": "m", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE tier1 only (lapse-rate)", "inputs": ["tmp", "hum"], "paired_estimate": 13},
+    {"id": "vdo", "name": "Dissolved Oxygen (saturation est.)", "target": "dissolved_oxygen_saturation", "domain": "water", "unit": "mg/L", "category": "derived_indicator", "status": "experimental", "implementation": "FE tier4 (APHA polynomial saturation)", "inputs": ["wT", "ph", "tds"], "paired_estimate": 0},
+    {"id": "vnh3", "name": "NH3 Fraction of TAN", "target": "un-ionized_ammonia_fraction", "domain": "water", "unit": "%", "category": "derived_indicator", "status": "experimental", "implementation": "FE tier4 (Emerson equilibrium)", "inputs": ["ph", "wT"], "paired_estimate": 0},
+    {"id": "vno2", "name": "NO2 (MQ proxy)", "target": "no2", "domain": "air", "unit": "ppb", "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier2 (MQ135 correlation)", "inputs": ["mq", "tmp", "hum"], "paired_estimate": 0, "artifact": null},
+    {"id": "vepd", "name": "Pollution Density (proxy)", "target": "pollution_proxy", "domain": "environmental", "unit": null, "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier2 project-defined composite, no standard/reference", "inputs": ["mq", "tmp", "hum"], "paired_estimate": 0},
+    {"id": "vco2", "name": "CO2 (MQ proxy)", "target": "co2", "domain": "air", "unit": "ppm", "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier2 (MQ135 CO2 correlation)", "inputs": ["mq", "tmp", "hum"], "paired_estimate": 0},
+    {"id": "vaqi", "name": "AQI (MQ estimate)", "target": "aqi_estimate", "domain": "air", "unit": null, "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier2; diverges from EPA-AQI composite id aqi", "inputs": ["mq", "tmp", "hum"], "paired_estimate": 0},
+    {"id": "vpm25", "name": "PM2.5 (MQ proxy)", "target": "pm25", "domain": "air", "unit": "ug/m3", "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier2 (MQ135 PM correlation)", "inputs": ["mq", "hum", "tmp"], "paired_estimate": 0},
+    {"id": "vuv", "name": "UV Index (lux proxy)", "target": "uv_index", "domain": "environmental", "unit": null, "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier3 project-defined linear proxy lux*0.005", "inputs": ["light", "tmp"], "paired_estimate": 0},
+    {"id": "vsolar", "name": "Solar Radiation", "target": "solar_irradiance", "domain": "environmental", "unit": "W/m2", "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier3 (luminous efficacy CIE 085)", "inputs": ["light", "tmp"], "paired_estimate": 0},
+    {"id": "vet", "name": "Evapotranspiration (Hargreaves proxy)", "target": "reference_evapotranspiration", "domain": "agricultural", "unit": "mm/day", "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier3 (FAO-56-inspired, Ra-from-lux proxy)", "inputs": ["light", "tmp", "hum"], "paired_estimate": 0},
+    {"id": "vppfd", "name": "PPFD", "target": "ppfd", "domain": "agricultural", "unit": "umol/m2/s", "category": "experimental_proxy", "status": "experimental", "implementation": "FE tier3 (CIE 085/Inada)", "inputs": ["light", "tmp"], "paired_estimate": 0},
+    {"id": "vph", "name": "pH", "target": "ph", "domain": "water", "unit": null, "category": "experimental_proxy", "status": "disabled", "implementation": "FE tier4 returns null — pH not identifiable from DO/T/wT/tds (2026-10-27 audit)", "inputs": ["dO", "wT", "tds"], "paired_estimate": 0},
+    {"id": "vtb", "name": "Turbidity", "target": "turbidity", "domain": "water", "unit": "NTU", "category": "experimental_proxy", "status": "disabled", "implementation": "FE tier4 + model_lab disabled=True; never emits", "inputs": ["tds", "dO", "ph", "wT"], "paired_estimate": 0},
+    {"id": "bod", "name": "Biological Oxygen Demand", "target": "bod", "domain": "water", "unit": "mg/L", "category": "derived_indicator", "status": "experimental", "implementation": "FE virtual-sensors.ts composite formula (weak scientific basis — Track A D-class)", "inputs": ["various readings"], "paired_estimate": 0},
+    {"id": "aqi", "name": "Air Quality Index (EPA composite)", "target": "aqi", "domain": "air", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE lib/virtual-sensors.ts calculateAQI", "frontend": "VirtualSensors.tsx computed set", "inputs": ["pm25/pm10/co/no2/o3/so2 as available"], "paired_estimate": null},
+    {"id": "wqi", "name": "Water Quality Index", "target": "wqi", "domain": "water", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts calculateWQI", "paired_estimate": 0},
+    {"id": "risk", "name": "Environmental Risk Score", "target": "environmental_risk", "domain": "environmental", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts calculateEnvironmentalRisk (project-defined weighting)"},
+    {"id": "thermal", "name": "Thermal Comfort Index", "target": "thermal_comfort", "domain": "thermal", "unit": "degF-based (unitless output)", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts; diverges from vhi (degC)", "defect": "unit-system divergence vs vhi"},
+    {"id": "indoor", "name": "Indoor Air Score", "target": "indoor_air_score", "domain": "air", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts (project-defined)"},
+    {"id": "corrosion", "name": "Corrosion Index", "target": "corrosion_index", "domain": "water", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts (project-defined)"},
+    {"id": "agri", "name": "Agricultural Suitability", "target": "agricultural_suitability", "domain": "agricultural", "unit": "%", "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts (project-defined)"},
+    {"id": "eutro", "name": "Eutrophication Risk", "target": "eutrophication_risk", "domain": "water", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts (project-defined)"},
+    {"id": "exposure", "name": "Human Exposure Index", "target": "human_exposure", "domain": "health", "unit": null, "category": "derived_indicator", "status": "implemented_constrained", "implementation": "FE virtual-sensors.ts (project-defined)"}
+  ],
+  "database_planes": {
+    "virtual_sensors_table": {"rows": 11, "meaning": "external-source station/grid pins (misnamed plane)", "external_readings_with_virtual_sensor_id": 0},
+    "virtual_sensor_research_table": {"rows": 0, "meaning": "research scaffold schema (target/formula/inputs/model_id/uncertainty/validation_status), empty"},
+    "model_registry_rows": 0
+  },
+  "paired_counts_headline": {
+    "sensor_readings": {"total": 17, "tmp_hum_same_record": 13, "canonical_mq": 0, "canonical_light": 0, "canonical_wT_dO": 0, "canonical_ph_tds": 0},
+    "device_readings": {"total": 1799, "tmp_hum_same_record": 13, "pm25_tmp_hum": 3, "measured_provenance_rows": 12, "note": "1782 co2+pm25+tmp rows are copilot-seeded/unknown provenance — not ground truth"},
+    "external_readings": {"total": 1194, "distinct_geo_points": 4, "pm25_pm10_same_record": 828, "temp_humidity_same_record": 476, "note": "grid/model products, station_id mostly null — not aligned station truth"}
+  },
+  "proposed_sensors": [
+    {"model_id": "vs-pm25-spatial", "name": "PM2.5 Spatial Estimation", "target": "pm25", "domain": "air", "unit": "ug/m3", "category": "spatial_estimation", "classification": "B", "scores": {"scientific": 4, "reference": 3, "predictor": 3, "paired": 1, "spatial": 2, "temporal": 3, "inference": 4, "validation": 4, "user_value": 5, "complexity_ease": 3}, "prerequisite": "station-aligned OpenAQ/WAQI ingestion (station_id+coords)", "priority": 1},
+    {"model_id": "vs-no2-o3-biascorr", "name": "NO2/O3 Grid Bias Correction", "target": "no2,o3", "domain": "air", "unit": "ppb/ug/m3", "category": "ml_virtual_sensor", "classification": "B", "prerequisite": "same station alignment pipeline as vs-pm25-spatial", "priority": 2},
+    {"model_id": "vs-pm25-pm10-met", "name": "PM2.5 from PM10+Met Regression", "target": "pm25", "domain": "air", "unit": "ug/m3", "category": "ml_virtual_sensor", "classification": "C", "note": "becomes B after station-truth alignment; training on grid output alone is circular", "priority": 3},
+    {"model_id": "vs-soil-moisture-field", "name": "Field Soil Moisture ML", "target": "soil_moisture", "domain": "soil", "unit": "%", "category": "ml_virtual_sensor", "classification": "C", "reference_now": "WaPOR SM 12 obs only"},
+    {"model_id": "vs-co-station", "name": "CO Station ML", "target": "co", "domain": "air", "unit": "ppm", "category": "ml_virtual_sensor", "classification": "C", "prerequisite": "canonical mq ingestion + co-located calibration"},
+    {"model_id": "vs-water-suite", "name": "Water ML Suite (temp/DO/turbidity/EC/pH)", "target": "water_quality", "domain": "water", "category": "ml_virtual_sensor", "classification": "D", "reason": "no water reference data (wT/dO=0 rows); reconsider after sonde deployment"},
+    {"model_id": "vs-soil-static-ml", "name": "Soil static property ML sensors", "target": "soil_properties", "domain": "soil", "category": "satellite_external_product", "classification": "D", "reason": "duplicates SoilGrids external product (250m static maps)"},
+    {"model_id": "vs-uv-solar-ml", "name": "UV/Solar ML estimation", "target": "uv_index,solar_radiation", "domain": "environmental", "category": "ml_virtual_sensor", "classification": "D", "reason": "CAMS radiation product exists; ingest instead of ML"}
+  ],
+  "existing_to_improve_priority": [
+    {"id": "tier1-parity", "action": "promote vdp/vfp/vcb frontend-only formulas to backend registry; reconcile vwbgt (Stull vs BOM) and vhi low-range gate divergence", "rationale": "cheapest correctness win; zero new data needed"},
+    {"id": "tier2-mq-calibration", "action": "canonical mq key mapping (mq135_raw alias) + co-location calibration vs reference station before any Tier-2 ML", "rationale": "Tier-2 proxies currently unvalidatable"},
+    {"id": "composites-audit", "action": "per-formula scientific review of 9 composites + bod; label project-defined weightings", "rationale": "several are project-defined scores, not standard indices"}
+  ],
+  "architecture_gaps": [
+    "3 disconnected registries (DB model_registry dormant 0 rows; file model_lab unserved; env-fixed joblib paths)",
+    "no generic feature-schema/preprocessing contract for virtual sensors",
+    "no calibrated uncertainty for virtual sensors (conf() heuristic; conformal exists only in forecasting)",
+    "drift.py (PSI/CUSUM) has tests but zero production callers",
+    "3 incompatible frontend result shapes; data-provider computes only computed set",
+    "backend/frontend formula divergence with no parity contract (vwbgt, vhi gate, thermal units)"
+  ],
+  "answers": {
+    "how_many_virtual_sensors_today": "31 unique frontend ids (21 tiered estimators + 10 composites); backend registry 5 (all Tier-1 twins); 11 DB pins are external-source instances, not sensors",
+    "genuinely_implemented": 29,
+    "genuinely_implemented_note": "19 derived indicators + 10 emitting experimental proxies emit numbers; 2 (vph, vtb) disabled by design; categories per Track A",
+    "currently_usable": "Tier-1 derived indicators (8) when tmp+hum present live; backend 5 via derived-forecast API subject to eligibility",
+    "constrained_by_data": "Tier-2 (5), Tier-3 (4), Tier-4 emitting (2): canonical input keys have 0 paired rows in DB",
+    "merely_catalogued_or_experimental": "12 experimental proxies (10 emitting + 2 disabled) + 0 ML sensors (no artifacts, registry 0 rows)",
+    "ml_virtual_sensors_today": 0,
+    "develop_existing_first": "Tier-1 parity completion (vdp/vfp/vcb backend promotion + vwbgt/vhi reconciliation)",
+    "add_new": ["vs-pm25-spatial (B)", "vs-no2-o3-biascorr (B, shared pipeline)"],
+    "feasible_now_A": [],
+    "needs_new_datasets": ["station-aligned AQ truth ingestion", "canonical mq/light/water-sonde series", "in-situ soil probes"],
+    "parallel_tracks_recommended": 2,
+    "first_deployed_model": "PM2.5 spatial/corrected estimator vs CAMS baseline — only after station-alignment pipeline; interim first delivery is Tier-1 parity (formula, not ML)",
+    "architecture_prerequisite": "registry consolidation + EstimateResult contract + registry-driven serving + unified evaluation harness (Track D 6-phase path)"
+  }
+}

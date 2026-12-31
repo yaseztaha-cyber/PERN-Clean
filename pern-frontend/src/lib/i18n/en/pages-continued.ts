@@ -259,7 +259,7 @@ export const pagesContinued: RecordType = {
   'deviceConnection.status.fileReady': '{name} ready ({chars} b64 chars)',
   'deviceConnection.emptyState.awaitingData': 'Awaiting real device data…',
   'map.subtitleStats': '{located} located · {total} total devices',
-  'map.complianceToggle': 'Compliance',
+  'map.complianceToggle': 'Online status',
   'map.heatToggle': 'Heat',
   'map.onlineCount': '{count} online',
   'map.na': 'N/A',

@@ -283,7 +283,7 @@ describe('adapter station identity', () => {
     const rows = await sensorCommunity.fetchByBox(31, 30, 32, 31);
 
     expect(rows[0]).toMatchObject({
-      station_id: '1234', station_name: 'Cairo', latitude: '30.1', longitude: '31.2',
+      station_id: '1234', station_name: 'Cairo', latitude: 30.1, longitude: 31.2,
     });
     expect(rows[0].pm25).toBe(12.5);
     expect(rows[0].pm10).toBe(20.1);

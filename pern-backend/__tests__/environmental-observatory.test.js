@@ -1,8 +1,8 @@
 // Live contract tests for the general environmental observation API.
-// Requires the backend running on :3100 (same convention as the Atlas tests).
+// Requires the clean backend running on :3101 (same convention as the Atlas tests).
 import { describe, it, expect } from 'vitest';
 
-const BASE = 'http://localhost:3100';
+const BASE = process.env.PERN_TEST_BASE_URL || 'http://localhost:3101';
 
 describe('general environmental observations (live)', () => {
   it('GET /api/environmental/sources returns persisted source summaries and registry', async () => {

@@ -1,0 +1,2 @@
+# Fitted artifacts are reproducible from the run records; never commit them.
+artifacts/*.joblib

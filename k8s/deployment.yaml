@@ -103,7 +103,7 @@ spec:
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
-          containerPort: 3000
+          containerPort: 3101
         # Non-secret environment (NODE_ENV, ENFORCE_AUTH, DEMO_MODE, MQTT_BROKER,
         # PERN_AI_URL, ALLOWED_ORIGINS, …) lives in the pern-config ConfigMap.
         # Secrets (DATABASE_URL, JWT_SECRET, SMTP_*, OPENROUTER_API_KEY) live in
@@ -177,6 +177,6 @@ spec:
     app: pern-backend
   ports:
   - name: http
-    port: 3000
+    port: 3101
     targetPort: http
   type: ClusterIP

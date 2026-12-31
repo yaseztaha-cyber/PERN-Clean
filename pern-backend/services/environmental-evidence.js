@@ -189,7 +189,8 @@ async function latestPerSource() {
 
 // Genuine mapped events only: a point scope with real coordinates from a
 // non-simulated source. Regional products and ambiguous records never appear.
-async function listEvents({ source = 'nasa_firms', from, to, limit } = {}) {
+// bbox (optional) narrows to an area with the same coordinate guards.
+async function listEvents({ source = 'nasa_firms', from, to, bbox, limit } = {}) {
   const params = [source];
   // Range + Null-Island guards defend against legacy rows persisted before
   // ingest-time validation existed.
@@ -201,6 +202,12 @@ async function listEvents({ source = 'nasa_firms', from, to, limit } = {}) {
   const toIso = parseTime(to, 'to');
   if (toIso) { params.push(toIso); where.push(`COALESCE(observed_at, timestamp) <= $${params.length}`); }
   assertRange(fromIso, toIso, 'from', 'to');
+  const box = parseBbox(bbox);
+  if (box) {
+    params.push(box.minLat, box.maxLat, box.minLng, box.maxLng);
+    where.push(`latitude BETWEEN $${params.length - 3} AND $${params.length - 2}`,
+      `longitude BETWEEN $${params.length - 1} AND $${params.length}`);
+  }
   params.push(clampLimit(limit, 100, 500));
   const { rows } = await pool.query(
     `SELECT ${COLUMNS} FROM external_readings WHERE ${where.join(' AND ')}

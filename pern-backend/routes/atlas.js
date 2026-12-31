@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { listLayers, getLayer, categories, statusSummary } = require('../services/map-layer-registry');
+const { listLayers, getLayer, categories, statusSummary, buildEventTimeline } = require('../services/map-layer-registry');
+const evidence = require('../services/environmental-evidence');
+const analytics = require('../services/environmental-analytics');
 const rateLimiter = require('../middleware/rate-limiter');
 const { sendError } = require('../middleware/error-handler');
 
@@ -29,7 +31,7 @@ async function aiFetch(path, timeoutMs) {
 
 router.get('/layers', limiter, async (req, res) => {
   try {
-    const filters = { category: req.query.category, status: req.query.status, available: req.query.available };
+    const filters = { category: req.query.category, status: req.query.status, available: req.query.available, vizType: req.query.vizType, q: req.query.q };
     res.json({ layers: listLayers(filters), categories: categories(), statusSummary: statusSummary() });
   } catch (err) { sendError(res, err); }
 });
@@ -45,6 +47,70 @@ router.get('/layers/:id', limiter, async (req, res) => {
 router.get('/categories', limiter, async (req, res) => {
   try { res.json({ categories: categories() }); }
   catch (err) { sendError(res, err); }
+});
+
+// Constrained environmental event timeline (Phase 9 W6): aggregates ONLY
+// persisted point events (/api/environmental/events semantics), statistical
+// anomaly candidates (environmental-analytics, requires source+variable),
+// and stored NDVI observations for a registered field. Verifiable events,
+// candidate anomalies/detections, and satellite observations are kept
+// distinct; simulated/quarantined rows are excluded by buildEventTimeline.
+// A failing optional source degrades to a note, never to invented entries.
+router.get('/event-timeline', limiter, async (req, res) => {
+  const notes = [];
+  const { source, variable, field_id, from, to, bbox, limit } = req.query;
+  let events = [];
+  try {
+    events = await evidence.listEvents({ source: source || undefined, from, to, bbox, limit });
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    return res.status(503).json({ error: 'Event timeline unavailable', detail: err.message, entries: [] });
+  }
+
+  let anomalies = [];
+  if (variable) {
+    try {
+      const result = await analytics.anomalyAnalysis({ source: source || undefined, variable, from, to });
+      anomalies = (result && result.detection && result.detection.anomalies) || [];
+    } catch (err) {
+      notes.push(`Anomaly candidates unavailable: ${err.message}`);
+    }
+  } else {
+    notes.push('Anomaly candidates require ?source=&variable= (e.g. source=sensor_community&variable=pm25); none were requested.');
+  }
+
+  let ndviObservations = [];
+  if (field_id) {
+    try {
+      const data = await aiFetch(`/v1/atlas/fields/${encodeURIComponent(field_id)}/observations`, 60000);
+      ndviObservations = (data && data.observations) || [];
+      if (from || to) {
+        ndviObservations = ndviObservations.filter(o => {
+          const t = new Date(o.observed_at).getTime();
+          if (!Number.isFinite(t)) return false;
+          if (from && t < new Date(from).getTime()) return false;
+          if (to && t > new Date(to).getTime()) return false;
+          return true;
+        });
+      }
+    } catch (err) {
+      notes.push(`Stored NDVI observations unavailable for field ${field_id}: ${err.message}`);
+    }
+  }
+
+  const { entries, summary } = buildEventTimeline({ events, anomalies, ndviObservations });
+  res.json({
+    generated_at: new Date().toISOString(),
+    entries,
+    summary,
+    notes,
+    limitations: [
+      'Verifiable = persisted non-simulated point detection with valid coordinates; FIRMS detections stay unverified candidates, never confirmed fires.',
+      'Anomalies are statistical outliers requiring independent confirmation; they are never shown as verified events.',
+      'Empty sections are honest empty results (no persisted point events / no stored observations), not missing rendering.',
+      'Simulated and quarantined rows are excluded; coordinates are never fabricated for rows that lack them.',
+    ],
+  });
 });
 
 // Agriculture fields (proxied from pern-ai, backed by shared PostgreSQL).

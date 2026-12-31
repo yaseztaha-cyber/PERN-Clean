@@ -126,6 +126,10 @@ def fetch_external_rows(database_url: Optional[str] = None,
     url = database_url or read_database_url()
     if not url:
         raise RuntimeError("DATABASE_URL not found (environment or pern-backend/.env)")
+    # Fail closed on the original PERN database (same rule as the backend and
+    # app.atlas.raster.database_url); this loader must never read the original.
+    from ..atlas.raster import assert_isolated_database_url
+    url = assert_isolated_database_url(url)
     with psycopg.connect(url, connect_timeout=connect_timeout) as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(

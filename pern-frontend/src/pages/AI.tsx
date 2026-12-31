@@ -49,7 +49,8 @@ import {
 } from '../lib/ai-service';
 import { runScientificAnalysis } from '../lib/scientific-core';
 import { generateAnalysis, SENSOR_THRESHOLDS, evaluateSensorLevel, analyzeCurrentState, type AnalysisInsight } from '../lib/ai-analysis';
-import { PageHeader, Card, Btn, Pill, SectionTitle, Gauge as HealthGauge } from '../components/ui';
+import { Card, Btn, Pill, SectionTitle, Gauge as HealthGauge } from '../components/ui';
+import { PageBar } from '../components/page-kit';
 
 interface Insight {
   id: string;
@@ -77,6 +78,28 @@ interface MaintenanceResult {
   maintenanceSchedule: Array<{ task: string; dueIn: string; priority: string }>;
   predictedFailures: Array<{ component: string; probability: number; timeframe: string }>;
   recommendations: Array<{ title: string; description: string; priority: string }>;
+}
+
+interface GroundedEvidence {
+  ref: string;
+  value: number;
+  unit?: string;
+  source?: string;
+  time?: string | null;
+  evidence_class?: string;
+  observed_at?: string | null;
+  retrieved_at?: string | null;
+  geo_scope?: string;
+}
+
+interface GroundedFinding {
+  finding: string;
+  domain?: string;
+  kind?: string;
+  confidence_state?: string;
+  evidence?: GroundedEvidence[];
+  evidence_grounding?: { warnings?: string[]; blocking?: string[]; evidence_classes?: string[] };
+  limitations?: string[];
 }
 
 interface AITelemetry {
@@ -280,6 +303,7 @@ export default function AI() {
   const [maintenance, setMaintenance] = useState<MaintenanceResult | null>(null);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const [telemetry, setTelemetry] = useState<AITelemetry | null>(null);
+  const [groundedFindings, setGroundedFindings] = useState<GroundedFinding[] | null>(null);
 
   const physicalRef = useRef(data.physical);
   physicalRef.current = data.physical;
@@ -376,6 +400,15 @@ export default function AI() {
     }
   }, [deviceId]);
 
+  const fetchGroundedFindings = useCallback(async () => {
+    try {
+      const res: any = await apiClient.get('/interpretation/findings?limit=5');
+      setGroundedFindings(Array.isArray(res?.interpretations) ? res.interpretations : []);
+    } catch {
+      setGroundedFindings([]); // honestly empty: no fabricated findings when the endpoint is down
+    }
+  }, []);
+
   const fetchTelemetry = useCallback(async () => {
     try {
       const stats = await apiClient.getAIStats();
@@ -421,7 +454,8 @@ export default function AI() {
     checkAIStatus();
     fetchSensorHistory();
     fetchTelemetry();
-  }, [checkAIStatus, fetchSensorHistory, fetchTelemetry]);
+    fetchGroundedFindings();
+  }, [checkAIStatus, fetchSensorHistory, fetchTelemetry, fetchGroundedFindings]);
 
   useEffect(() => {
     if (aiStatus === 'online') refreshFull();
@@ -472,26 +506,22 @@ export default function AI() {
 
   return (
     <div className="max-w-[1100px] mx-auto space-y-6">
-      <PageHeader
+      <PageBar
+        eyebrow="Intelligence"
         title={t('ai.title', 'AI Intelligence Center')}
-        subtitle={t('ai.subtitle', 'Real-time AI-powered environmental analysis and recommendations')}
-        right={
-          <div className="flex items-center gap-3">
+        context={<span>{t('ai.subtitle', 'Real-time AI-powered environmental analysis and recommendations')}</span>}
+        actions={
+          <>
             <Pill tone={aiStatusTone}>
               <span className="flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${aiStatus === 'online' ? 'bg-[var(--emerald)]' : aiStatus === 'offline' ? 'bg-[var(--rose)]' : 'bg-[var(--text-tertiary)] animate-pulse'}`} />
+                <span className={`h-2 w-2 rounded-full ${aiStatus === 'online' ? 'bg-[var(--emerald)]' : aiStatus === 'offline' ? 'bg-[var(--rose)]' : 'bg-[var(--text-tertiary)] animate-pulse'}`} />
                 AI {aiStatus === 'online' ? t('ai.status.online', 'Online') : aiStatus === 'offline' ? t('ai.status.offline', 'Offline') : t('ai.status.checking', 'Checking…')}
               </span>
             </Pill>
-            <Btn
-              variant="primary"
-              size="sm"
-              loading={loading}
-              onClick={runAll}
-            >
+            <Btn variant="primary" size="sm" loading={loading} onClick={runAll}>
               <RefreshCw size={14} /> {t('ai.refresh', 'Refresh')}
             </Btn>
-          </div>
+          </>
         }
       />
 
@@ -594,6 +624,63 @@ export default function AI() {
               <Pill key={s.sensor} tone={STATUS_TONES[s.level] ?? 'slate'}>
                 {s.label || s.sensor}: {s.value}{s.unit ? ` ${s.unit}` : ''}
               </Pill>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Evidence-grounded interpretation findings (W5): every claim cites its
+          records with structured provenance class, value+unit and time. */}
+      <Card hover={false}>
+        <SectionTitle>
+          <span className="flex items-center gap-2">
+            <BookOpen size={18} className="text-[var(--cyan)]" />
+            {t('ai.grounded.title', 'Evidence-grounded findings')}
+            <span className="text-xs font-normal text-[var(--text-tertiary)] ms-2">
+              {t('ai.grounded.hint', 'Deterministic findings over persisted evidence — class, unit and time shown per citation.')}
+            </span>
+          </span>
+        </SectionTitle>
+        {groundedFindings === null ? (
+          <div className="flex items-center gap-2 py-6 text-sm text-[var(--text-secondary)]">
+            <Loader2 size={14} className="animate-spin" /> {t('ai.grounded.loading', 'Loading grounded findings…')}
+          </div>
+        ) : groundedFindings.length === 0 ? (
+          <div className="py-6 text-center text-sm text-[var(--text-secondary)]">
+            {t('ai.grounded.empty', 'No evidence-grounded findings returned right now. Absence of a finding is not proof that nothing changed.')}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {groundedFindings.map((f, i) => (
+              <div key={i} className="p-3 bg-[var(--bg-tertiary)] rounded-lg border border-[var(--border)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-[var(--text-primary)] flex-1 min-w-[200px]">{f.finding}</span>
+                  <Pill tone={f.confidence_state === 'verified' ? 'emerald' : f.confidence_state === 'insufficient_evidence' ? 'slate' : 'amber'}>
+                    {(f.confidence_state || 'provisional').toUpperCase()}
+                  </Pill>
+                </div>
+                {(f.evidence_grounding?.blocking?.length ?? 0) > 0 && (
+                  <div className="mt-1.5 text-[11px] text-[var(--rose)]">
+                    {t('ai.grounded.blocked', 'Withheld by grounding audit:')} {(f.evidence_grounding?.blocking || []).join(', ')}
+                  </div>
+                )}
+                {(f.evidence_grounding?.warnings?.length ?? 0) > 0 && (
+                  <div className="mt-1.5 text-[11px] text-[var(--amber)]">
+                    {t('ai.grounded.warnings', 'Grounding warnings:')} {(f.evidence_grounding?.warnings || []).join(', ')}
+                  </div>
+                )}
+                <div className="mt-2 space-y-1">
+                  {(f.evidence || []).map((e, j) => (
+                    <div key={j} className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]" title={e.ref}>
+                      {e.evidence_class && <Pill tone="cyan">{e.evidence_class}</Pill>}
+                      <span className="font-mono">{e.value}{e.unit ? ` ${e.unit}` : ''}</span>
+                      <span>{e.source || ''}</span>
+                      <span className="text-[var(--text-tertiary)]">{e.observed_at || e.time || t('ai.grounded.noTime', 'time not recorded')}</span>
+                      {!e.unit && <span className="text-[var(--amber)]">{t('ai.grounded.noUnit', 'unit not recorded')}</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}

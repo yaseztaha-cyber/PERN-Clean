@@ -19,6 +19,11 @@ function listLayers(filters) {
   let out = LAYERS.slice();
   if (filters && filters.category) out = out.filter(l => l.category === filters.category);
   if (filters && filters.status) out = out.filter(l => l.status === filters.status);
+  if (filters && filters.vizType) out = out.filter(l => l.vizType === filters.vizType);
+  if (filters && filters.q && String(filters.q).trim()) {
+    const q = String(filters.q).trim().toLowerCase();
+    out = out.filter(l => `${l.id} ${l.name} ${l.provider} ${l.category}`.toLowerCase().includes(q));
+  }
   if (filters && filters.available !== undefined) {
     const want = filters.available === 'true' || filters.available === true;
     out = out.filter(l => (l.status === 'operational') === want);
@@ -39,4 +44,119 @@ function statusSummary() {
   return s;
 }
 
-module.exports = { LAYERS, listLayers, getLayer, categories, statusSummary };
+// --- Environmental event timeline (Phase 9 W6, constrained) ---
+// Grounded ONLY in persisted rows handed in by /api/atlas/event-timeline:
+// point events from /api/environmental/events, statistical anomalies from
+// environmental-analytics, and stored NDVI observations. Nothing here
+// invents coordinates, times, or events: rows without a valid time are
+// excluded, anomaly/NDVI rows without persisted coordinates keep null
+// coordinates, and simulated or quarantined rows (including quarantined
+// FIRMS) are always excluded. FIRMS detections are unverified satellite
+// detections, never confirmed fires, so they are candidates, not
+// verifiable events. Anomalies are statistical candidates only.
+function toFiniteCoord(v) {
+  if (v === null || v === undefined) return NaN;
+  if (typeof v === 'string' && v.trim() === '') return NaN;
+  return Number(v);
+}
+
+function isValidPointCoords(latRaw, lngRaw) {
+  const lat = toFiniteCoord(latRaw);
+  const lng = toFiniteCoord(lngRaw);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+  if (lat === 0 && lng === 0) return false; // Null Island guard
+  return true;
+}
+
+function isExcludedRow(row) {
+  return !row || row.is_simulated === true || row.simulated === true ||
+    row.quarantined === true || row.quarantine === true;
+}
+
+function entryTime(row) {
+  const raw = row.observed_at || row.t || row.timestamp || row.detected_at || null;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isFinite(d.getTime()) ? d.toISOString() : null;
+}
+
+function buildEventTimeline({ events = [], anomalies = [], ndviObservations = [] } = {}) {
+  const entries = [];
+  let excluded = 0;
+
+  for (const row of Array.isArray(events) ? events : []) {
+    const at = isExcludedRow(row) ? null : entryTime(row);
+    const latRaw = row.latitude ?? row.lat;
+    const lngRaw = row.longitude ?? row.lng ?? row.lon;
+    if (!at || (row.geo_scope && row.geo_scope !== 'point') || !isValidPointCoords(latRaw, lngRaw)) { excluded += 1; continue; }
+    const source = row.source_type || row.source || 'unknown';
+    const isFirms = source === 'nasa_firms';
+    entries.push({
+      id: row.source_id || row.id || null,
+      kind: 'event',
+      classification: isFirms ? 'candidate' : 'verifiable',
+      source,
+      observed_at: at,
+      retrieved_at: row.retrieved_at || null,
+      lat: Number(latRaw),
+      lng: Number(lngRaw),
+      label: isFirms
+        ? 'Unverified FIRMS satellite detection (not a confirmed fire)'
+        : 'Persisted point event',
+    });
+  }
+
+  for (const row of Array.isArray(anomalies) ? anomalies : []) {
+    const at = isExcludedRow(row) ? null : entryTime(row);
+    if (!at) { excluded += 1; continue; }
+    const latRaw = row.latitude ?? row.lat;
+    const lngRaw = row.longitude ?? row.lng ?? row.lon;
+    const hasCoords = latRaw !== undefined && lngRaw !== undefined && isValidPointCoords(latRaw, lngRaw);
+    entries.push({
+      id: row.evidence_id ?? row.id ?? null,
+      kind: 'anomaly',
+      classification: 'candidate',
+      source: row.source_type || row.source || 'unknown',
+      observed_at: at,
+      retrieved_at: row.retrieved_at || null,
+      lat: hasCoords ? Number(latRaw) : null,
+      lng: hasCoords ? Number(lngRaw) : null,
+      label: 'Candidate anomaly (statistical outlier; not a verified event)',
+      variable: row.variable || null,
+      value: row.value ?? null,
+      z: row.z ?? null,
+    });
+  }
+
+  for (const row of Array.isArray(ndviObservations) ? ndviObservations : []) {
+    const at = isExcludedRow(row) ? null : entryTime(row);
+    if (!at) { excluded += 1; continue; }
+    entries.push({
+      id: row.id || null,
+      kind: 'ndvi_observation',
+      classification: 'satellite_observation',
+      source: row.provider || 'Copernicus/Sentinel Hub',
+      observed_at: at,
+      retrieved_at: null,
+      lat: null,
+      lng: null,
+      label: `${row.index_type || 'NDVI'} satellite observation (stored raster${row.mean !== null && row.mean !== undefined ? `, mean ${row.mean}` : ''})`,
+    });
+  }
+
+  entries.sort((a, b) => new Date(a.observed_at).getTime() - new Date(b.observed_at).getTime());
+  const count = (c) => entries.filter(e => e.classification === c).length;
+  return {
+    entries,
+    summary: {
+      total: entries.length,
+      verifiable: count('verifiable'),
+      candidates: count('candidate'),
+      satellite_observations: count('satellite_observation'),
+      excluded,
+    },
+  };
+}
+
+module.exports = { LAYERS, listLayers, getLayer, categories, statusSummary, isValidPointCoords, buildEventTimeline };

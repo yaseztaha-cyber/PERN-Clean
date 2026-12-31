@@ -30,9 +30,11 @@ class ForecastEngine:
     """Deterministic forecast engine backed by a built artifact."""
 
     def __init__(self, artifact):
+        if not isinstance(artifact, dict) or not isinstance(artifact.get("horizons"), dict):
+            raise ValueError("forecast artifact must be a dict with a 'horizons' table")
         self.artifact = artifact
         self.version = artifact.get("version")
-        self.sites = artifact["sites"]
+        self.sites = artifact.get("sites") or []
         self._lats = np.array([s["latitude"] for s in self.sites], float)
         self._lngs = np.array([s["longitude"] for s in self.sites], float)
         self._normals = {}
@@ -45,6 +47,48 @@ class ForecastEngine:
     def load(cls, path):
         import joblib  # noqa: PLC0415
         return cls(joblib.load(path))
+
+    # ---- capability introspection -----------------------------------------
+    @property
+    def supported_horizons(self):
+        """Leads the artifact actually carries, never an assumed list."""
+        return tuple(sorted(int(h) for h in self.artifact["horizons"]))
+
+    def nearest_site(self, lat, lng):
+        """Nearest training site and its distance, for honest spatial notes."""
+        si, dist = self._site_index(lat, lng)
+        site = self.sites[si] if self.sites else {}
+        return {
+            "index": si,
+            "distance_deg": round(dist, 4),
+            "latitude": site.get("latitude"),
+            "longitude": site.get("longitude"),
+        }
+
+    def metadata(self):
+        """Artifact quality summary (only what the artifact recorded)."""
+        horizons = {}
+        for h, rec in self.artifact["horizons"].items():
+            horizons[str(h)] = {
+                "coverage": rec.get("coverage"),
+                "holdout_coverage": rec.get("holdout_coverage"),
+                "interval_width": rec.get("interval_width"),
+                "rmse": rec.get("rmse"),
+                "target_std": rec.get("target_std"),
+                "alpha_tuned": rec.get("alpha_tuned"),
+                "inflation": rec.get("inflation"),
+                "rho": rec.get("rho"),
+                "n_bins": rec.get("n_bins"),
+                "mos_blend": (rec.get("mos") or {}).get("blend_weights"),
+                "ensemble": "ensemble" in rec,
+            }
+        return {
+            "version": self.version,
+            "build_ts": self.artifact.get("build_ts"),
+            "n_sites": len(self.sites),
+            "supported_horizons": list(self.supported_horizons),
+            "horizons": horizons,
+        }
 
     # ---- normal machinery -------------------------------------------------
     @staticmethod
@@ -59,7 +103,7 @@ class ForecastEngine:
     def _normal_val(self, h, si, date):
         m = self._normals[h][si]
         ts = pd.Timestamp(date)
-        return float(m.predict(np.array([[ts.dayofyear, ts.year]]))[0])
+        return float(m.predict(np.array([[ts.day_of_year, ts.year]]))[0])
 
     def _seasonal_vol(self, h, si, date):
         ts = pd.Timestamp(date)
@@ -174,7 +218,7 @@ class ForecastEngine:
                     and np.isfinite(nwp_temperature)
                     and obs_temperature is not None and np.isfinite(obs_temperature)):
                 X = np.array([[float(nwp_temperature), self._normal_val(h, si, ts),
-                               anomaly, float(obs_temperature), float(ts.dayofyear),
+                               anomaly, float(obs_temperature), float(ts.day_of_year),
                                float(si)]], dtype=float)
                 pred = ens.predict(X)[0]
                 if np.isfinite(pred).all():
@@ -223,6 +267,7 @@ class ForecastEngine:
             conf = confidence_score(width, float(rec["target_std"]), cov, alpha)
             return {
                 "horizon_days": int(h),
+                "target_date": pd.Timestamp(target_date).date().isoformat(),
                 "method": method,
                 "center": round(center, 2),
                 "lower": round(lo, 2),
@@ -236,6 +281,8 @@ class ForecastEngine:
                 "inflation": float(rec["inflation"]),
                 "rho": float(rec["rho"]),
                 "target_std": float(rec["target_std"]),
+                "metrics": {"mae": None, "rmse": rec.get("rmse"), "mase": None},
+                "supported_horizons": list(self.supported_horizons),
             }
         ts = pd.Timestamp(target_date)
         vol = self._seasonal_vol(h, ctx["si"], ts)
@@ -249,6 +296,7 @@ class ForecastEngine:
         conf = confidence_score(width, float(rec["target_std"]), cov, alpha)
         return {
             "horizon_days": int(h),
+            "target_date": ts.date().isoformat(),
             "method": method,
             "center": round(center, 2),
             "lower": round(lo, 2),
@@ -262,4 +310,6 @@ class ForecastEngine:
             "inflation": float(rec["inflation"]),
             "rho": float(rec["rho"]),
             "target_std": float(rec["target_std"]),
+            "metrics": {"mae": None, "rmse": rec.get("rmse"), "mase": None},
+            "supported_horizons": list(self.supported_horizons),
         }

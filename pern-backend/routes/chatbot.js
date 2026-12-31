@@ -68,8 +68,11 @@ function liveInputFrom(context) {
   return input;
 }
 
-async function withLiveContext(context) {
+async function withLiveContext(context, { includeExternal = false } = {}) {
   const input = liveInputFrom(context);
+  // Server-side decision only: the client cannot opt out of (or inject) the
+  // persisted external evidence that grounds the answer.
+  if (includeExternal) input.includeExternal = true;
   try {
     return await aiCopilot.buildLiveContext(input);
   } catch {
@@ -106,7 +109,7 @@ router.post('/chat', async (req, res) => {
       await conversationMemory.create(title, callerOf(req), callerOrg(req), undefined, sessionId);
     }
 
-    const enrichedContext = await withLiveContext(context || {});
+    const enrichedContext = await withLiveContext(context || {}, { includeExternal: true });
     const result = await aiRouter.chat({
       message: trimmed,
       context: enrichedContext,
@@ -120,7 +123,7 @@ router.post('/chat', async (req, res) => {
     // fallback reply is still provided — inside the error envelope — so
     // clients can distinguish real answers from offline fallbacks.
     logger.error('[Chatbot Route]', { error: error.message });
-    const fallbackContext = await withLiveContext(context || {});
+    const fallbackContext = await withLiveContext(context || {}, { includeExternal: true });
     const fallbackReply = withOfflineNote(generateFallbackReply(trimmed || '', fallbackContext));
     res.status(503).json({
       success: false,
@@ -178,7 +181,7 @@ router.post('/stream', rateLimiter(60000, 15), async (req, res) => {
     try {
       const stream = await aiRouter.chatStream({
         message: trimmed,
-        context: await withLiveContext(context || {}),
+        context: await withLiveContext(context || {}, { includeExternal: true }),
         sessionId: sid
       });
 

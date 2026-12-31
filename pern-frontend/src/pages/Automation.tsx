@@ -12,7 +12,8 @@ import { useOrganization } from '../lib/organization-context';
 import { mqttClient } from '../lib/mqtt-client';
 import { connectActuatorWebSocket, onActuatorStatus } from '../lib/actuator-ws';
 import { PageErrorBoundary } from '../components/PageErrorBoundary';
-import { PageHeader, Card, Pill, Btn, SectionTitle, Toggle } from '../components/ui';
+import { Pill, Btn, Toggle } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { Link } from 'react-router';
 import { Trash2, Plus, Wand2, ListFilter } from 'lucide-react';
@@ -257,150 +258,154 @@ function AutomationContent() {
     addLog(t('automation.log.topicSaved', 'ntfy topic saved: {topic}', { topic: ntfyTopic }));
   };
 
+  const inputCls = 'h-[34px] w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]';
+
   return (
-    <div>
-      <PageHeader
+    <div className="mx-auto max-w-[1200px]">
+      <PageBar
+        eyebrow="Automation"
         title={t('automation.title', 'Automation Engine')}
-        subtitle={t('automation.subtitle', 'Real ntfy.sh push notifications + device control')}
-        right={
-          <div className="flex items-center gap-2">
-            <Link to="/alert-rules" className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs flex items-center gap-1.5 border border-[var(--border)] hover:border-[var(--emerald)] transition-colors">
-              <ListFilter size={12} /> {t('nav.alertRules', 'Alert Rules')}
-            </Link>
-            <Link to="/rule-generator" className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs flex items-center gap-1.5 border border-[var(--border)] hover:border-[var(--emerald)] transition-colors">
-              <Wand2 size={12} /> {t('nav.aiRuleGen', 'AI Rule Gen')}
-            </Link>
-            <Btn variant="primary" onClick={testNtfy}>
-              {t('automation.button.sendTestNotification', 'Send Test ntfy Notification')}
-            </Btn>
-          </div>
+        context={<><span>{t('automation.subtitle', 'Real ntfy.sh push notifications + device control')}</span><Tag tone="amber">rules evaluate every 8s</Tag></>}
+        actions={
+          <>
+            <Link to="/alerts" className="btn btn-sm btn-ghost"><ListFilter size={12} /> {t('nav.alertRules', 'Alert Rules')}</Link>
+            <Link to="/rule-generator" className="btn btn-sm btn-ghost"><Wand2 size={12} /> {t('nav.aiRuleGen', 'AI Rule Gen')}</Link>
+            <Btn variant="primary" size="sm" onClick={testNtfy}>{t('automation.button.sendTestNotification', 'Send Test ntfy Notification')}</Btn>
+          </>
         }
       />
 
-      <Card hover={false} className="mb-8">
-        <div className="flex items-center gap-4">
-          <div className="flex-1">
-            <label className="section-label block mb-1">{t('automation.label.ntfyTopic', 'ntfy.sh Topic')}</label>
+      <Section title="Push notifications" className="mt-6" desc="ntfy.sh delivers rule triggers to your phone. The topic is stored in this browser.">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[260px] flex-1">
+            <label htmlFor="ntfy-topic" className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('automation.label.ntfyTopic', 'ntfy.sh Topic')}</label>
             <input
+              id="ntfy-topic"
               type="text"
               value={ntfyTopic}
               onChange={(e) => setNtfyTopic(e.target.value)}
-              className="bg-[var(--surface)] border border-[var(--border)] px-4 py-2 rounded-[var(--radius-sm)] w-full text-sm font-mono"
+              className={`${inputCls} font-mono`}
             />
           </div>
-          <Btn variant="ghost" onClick={saveTopic} className="mt-5">
-            {t('automation.button.saveTopic', 'Save Topic')}
-          </Btn>
+          <Btn variant="ghost" onClick={saveTopic}>{t('automation.button.saveTopic', 'Save Topic')}</Btn>
         </div>
-      </Card>
+      </Section>
 
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-3">
-          <SectionTitle>{t('automation.section.activeRules', 'Active Automation Rules (Ordered Execution)')}</SectionTitle>
-          <Btn variant="ghost" onClick={() => setShowCreate(!showCreate)} className="flex items-center gap-1 text-sm">
-            <Plus size={14} /> {t('automation.newRule', 'New Rule')}
-          </Btn>
-        </div>
-
+      <Section
+        title={t('automation.section.activeRules', 'Active Automation Rules (Ordered Execution)')}
+        desc="A rule matches a sensor reading against a threshold, then commands an actuator."
+        actions={<button className="btn btn-sm" onClick={() => setShowCreate(!showCreate)}><Plus size={14} /> {t('automation.newRule', 'New Rule')}</button>}
+      >
         {showCreate && (
-          <Card hover={false} className="mb-3 border-[var(--emerald)]/30">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <Panel className="mb-4 border-[var(--emerald-glow)]">
+            <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
               <div>
-                <label className="text-xs text-[var(--text-tertiary)]">{t('automation.label.name', 'Name')}</label>
-                <input value={newRule.name} onChange={e => setNewRule(p => ({ ...p, name: e.target.value }))} className="w-full bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded text-sm" placeholder={t('automation.placeholder.ruleName', 'Rule name')} />
+                <label htmlFor="rule-name" className="text-xs text-[var(--text-tertiary)]">{t('automation.label.name', 'Name')}</label>
+                <input id="rule-name" value={newRule.name} onChange={e => setNewRule(p => ({ ...p, name: e.target.value }))} className={inputCls} placeholder={t('automation.placeholder.ruleName', 'Rule name')} />
               </div>
               <div>
-                <label className="text-xs text-[var(--text-tertiary)]">{t('automation.label.sensor', 'Sensor')}</label>
-                <select value={newRule.sensor} onChange={e => setNewRule(p => ({ ...p, sensor: e.target.value }))} className="w-full bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded text-sm">
+                <label htmlFor="rule-sensor" className="text-xs text-[var(--text-tertiary)]">{t('automation.label.sensor', 'Sensor')}</label>
+                <select id="rule-sensor" value={newRule.sensor} onChange={e => setNewRule(p => ({ ...p, sensor: e.target.value }))} className={inputCls}>
                   {Object.entries(SENSOR_TYPES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-[var(--text-tertiary)]">{t('automation.label.condition', 'Condition')}</label>
+                <label htmlFor="rule-threshold" className="text-xs text-[var(--text-tertiary)]">{t('automation.label.condition', 'Condition')}</label>
                 <div className="flex gap-1">
-                  <select value={newRule.operator} onChange={e => setNewRule(p => ({ ...p, operator: e.target.value }))} className="bg-[var(--surface)] border border-[var(--border)] px-2 py-1.5 rounded text-sm w-16">
+                  <select aria-label="Operator" value={newRule.operator} onChange={e => setNewRule(p => ({ ...p, operator: e.target.value }))} className={`${inputCls} !w-16 !px-2`}>
                     <option value=">">{`>`}</option><option value="<">{`<`}</option><option value=">=">{`>=`}</option><option value="<=">{`<=`}</option><option value="==">==</option>
                   </select>
-                  <input type="number" value={newRule.threshold} onChange={e => setNewRule(p => ({ ...p, threshold: Number(e.target.value) }))} className="flex-1 bg-[var(--surface)] border border-[var(--border)] px-2 py-1.5 rounded text-sm" />
+                  <input id="rule-threshold" type="number" value={newRule.threshold} onChange={e => setNewRule(p => ({ ...p, threshold: Number(e.target.value) }))} className={`${inputCls} !px-2`} />
                 </div>
               </div>
               <div>
-                <label className="text-xs text-[var(--text-tertiary)]">{t('automation.label.actuator', 'Actuator')}</label>
+                <label htmlFor="rule-actuator" className="text-xs text-[var(--text-tertiary)]">{t('automation.label.actuator', 'Actuator')}</label>
                 <div className="flex gap-1">
-                  <select value={newRule.actuatorType} onChange={e => setNewRule(p => ({ ...p, actuatorType: e.target.value }))} className="bg-[var(--surface)] border border-[var(--border)] px-2 py-1.5 rounded text-sm flex-1">
+                  <select id="rule-actuator" value={newRule.actuatorType} onChange={e => setNewRule(p => ({ ...p, actuatorType: e.target.value }))} className={inputCls}>
                     <option>fan</option><option>pump</option><option>relay</option><option>buzzer</option><option>led</option>
                   </select>
-                  <select value={newRule.actuatorCommand} onChange={e => setNewRule(p => ({ ...p, actuatorCommand: e.target.value as 'on' | 'off' }))} className="bg-[var(--surface)] border border-[var(--border)] px-2 py-1.5 rounded text-sm w-14">
+                  <select aria-label="Command" value={newRule.actuatorCommand} onChange={e => setNewRule(p => ({ ...p, actuatorCommand: e.target.value as 'on' | 'off' }))} className={`${inputCls} !w-16 !px-2`}>
                     <option value="on">{t('automation.on', 'ON')}</option><option value="off">{t('automation.off', 'OFF')}</option>
                   </select>
                 </div>
               </div>
             </div>
-            <div className="flex gap-2 mt-3">
-              <Btn variant="primary" onClick={createRule} className="text-xs">{t('automation.createRule', 'Create Rule')}</Btn>
-              <Btn variant="ghost" onClick={() => setShowCreate(false)} className="text-xs">{t('common.cancel', 'Cancel')}</Btn>
+            <div className="mt-3 flex gap-2">
+              <Btn variant="primary" size="sm" onClick={createRule}>{t('automation.createRule', 'Create Rule')}</Btn>
+              <Btn variant="ghost" size="sm" onClick={() => setShowCreate(false)}>{t('common.cancel', 'Cancel')}</Btn>
             </div>
-          </Card>
+          </Panel>
         )}
 
-        <div className="space-y-3">
-          {rules.map(rule => (
-            <Card key={rule.id} hover={false} className="flex items-center justify-between">
-              <div>
-                <div className="font-semibold text-[var(--text-primary)]">{rule.name}</div>
-                <div className="text-xs text-[var(--text-tertiary)] mt-px">
-                   {t('automation.if', 'IF')} {SENSOR_TYPES[rule.sensor as keyof typeof SENSOR_TYPES]?.name ?? rule.sensor} {rule.operator} {rule.threshold} → {rule.action.actuator} {rule.action.command}
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Toggle
-                  checked={rule.enabled}
-                  onChange={() => toggleRule(rule.id)}
-                  label={rule.enabled ? t('automation.status.enabled', 'ENABLED') : t('automation.status.disabled', 'DISABLED')}
-                />
-                <button onClick={() => setPendingDeleteId(rule.id)} className="text-[var(--text-tertiary)] hover:text-[var(--rose)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center p-1" title={t('automation.deleteRule', 'Delete rule')} aria-label={t('automation.deleteRule', 'Delete rule')}>
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
-
-      <div className="mb-8">
-        <SectionTitle className="flex items-center gap-2">
-          {t('automation.section.actuatorStatus', 'Real Actuator Status')}
-          <Pill tone="emerald">{t('automation.badge.live', 'LIVE')}</Pill>
-        </SectionTitle>
-        {actuatorStatuses.length === 0 ? (
-          <Card hover={false} className="text-sm text-[var(--text-tertiary)] border-l-[3px] border-l-[var(--emerald)]">
-            {t('automation.emptyState.noActuatorCommands', 'No actuator commands sent yet. Rules will update this section when triggered.')}
-          </Card>
+        {rules.length === 0 ? (
+          <EmptyNote title="No automation rules" action={<button className="btn btn-sm" onClick={() => setShowCreate(true)}><Plus size={14} /> New rule</button>}>
+            Create a rule to command an actuator when a reading crosses a threshold.
+          </EmptyNote>
         ) : (
-          <div className="grid md:grid-cols-2 gap-3 grid-entrance">
+          <ul className="border-t border-[var(--border)]">
+            {rules.map(rule => (
+              <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] py-3">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-[var(--text-primary)]">{rule.name}</div>
+                  <div className="mt-px truncate text-xs text-[var(--text-tertiary)]">
+                    {t('automation.if', 'IF')} {SENSOR_TYPES[rule.sensor as keyof typeof SENSOR_TYPES]?.name ?? rule.sensor} {rule.operator} {rule.threshold} → {rule.action.actuator} {rule.action.command}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Toggle
+                    checked={rule.enabled}
+                    onChange={() => toggleRule(rule.id)}
+                    label={rule.enabled ? t('automation.status.enabled', 'ENABLED') : t('automation.status.disabled', 'DISABLED')}
+                  />
+                  <button onClick={() => setPendingDeleteId(rule.id)} className="flex h-9 w-9 items-center justify-center rounded text-[var(--text-tertiary)] transition-colors hover:text-[var(--rose)]" title={t('automation.deleteRule', 'Delete rule')} aria-label={t('automation.deleteRule', 'Delete rule')}>
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section
+        title={<span className="flex items-center gap-2">{t('automation.section.actuatorStatus', 'Real Actuator Status')}<Pill tone="emerald">{t('automation.badge.live', 'LIVE')}</Pill></span>}
+        desc="Reported by the actuator WebSocket and MQTT broker, not simulated."
+      >
+        {actuatorStatuses.length === 0 ? (
+          <EmptyNote title={t('automation.emptyState.noActuatorCommands', 'No actuator commands sent yet. Rules will update this section when triggered.')} />
+        ) : (
+          <div className="grid gap-x-10 md:grid-cols-2">
             {actuatorStatuses.map((status, i) => (
-              <Card key={i} hover={false} className="flex justify-between items-center">
-                <div>
-                  <div className="font-medium text-[var(--text-primary)]">{status.device} — {status.actuator}</div>
+              <div key={i} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-[var(--text-primary)]">{status.device} — {status.actuator}</div>
                   <div className="text-xs text-[var(--text-tertiary)]">{t('automation.label.lastChanged', 'Last changed: ')}{new Date(status.lastChanged).toLocaleTimeString()}</div>
                 </div>
                 <Pill tone={status.state === 'on' ? 'emerald' : 'slate'}>
                   {status.state.toUpperCase()}
                 </Pill>
-              </Card>
+              </div>
             ))}
           </div>
         )}
-      </div>
+      </Section>
 
-      <div>
-        <SectionTitle>{t('automation.section.executionLog', 'Execution Log + Real Actuator Commands')}</SectionTitle>
-        <Card hover={false} className="font-mono text-xs bg-black/40 p-4 h-52 overflow-auto">
-          {logs.length === 0 ? (
-            <div className="text-[var(--text-disabled)]">{t('automation.emptyState.logPlaceholder', 'Rules evaluated every 8s. Real MQTT actuator commands are sent when conditions met.')}</div>
-          ) : logs.map((log, i) => <div key={i} className="py-px text-[var(--text-secondary)]">{log}</div>)}
-        </Card>
-      </div>
+      <Section title={t('automation.section.executionLog', 'Execution Log + Real Actuator Commands')}>
+        <Panel flush>
+          <div className="h-52 overflow-auto bg-black/30 p-4 font-mono text-xs">
+            {logs.length === 0 ? (
+              <div className="text-[var(--text-tertiary)]">{t('automation.emptyState.logPlaceholder', 'Rules evaluated every 8s. Real MQTT actuator commands are sent when conditions met.')}</div>
+            ) : logs.map((log, i) => <div key={i} className="py-px text-[var(--text-secondary)]">{log}</div>)}
+          </div>
+        </Panel>
+        <Facts className="mt-4" items={[
+          ['Rules loaded', rules.length],
+          ['Enabled', rules.filter(r => r.enabled).length],
+          ['Actuators seen', actuatorStatuses.length],
+          ['Evaluation interval', '8 s'],
+        ]} />
+      </Section>
+
       <ConfirmDialog
         open={pendingDeleteId !== null}
         title={t('confirm.deleteTitle', 'Delete this item?')}

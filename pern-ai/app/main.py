@@ -25,6 +25,8 @@ from app.atlas.api import router as atlas_router
 MODEL_PATH = os.environ.get("PERN_AI_MODEL", "models/artifact.joblib")
 FORECAST_ARTIFACT_PATH = os.environ.get("PERN_AI_FORECAST_ARTIFACT",
                                         "models/forecast_artifact.joblib")
+MULTIVARIATE_ARTIFACT_PATH = os.environ.get(
+    "PERN_AI_MULTIVARIATE_ARTIFACT", "models/forecast_multivariate.joblib")
 BENCHMARK_PATH = os.environ.get("PERN_AI_BENCHMARK", "models/benchmark.json")
 VERSION = "0.4.0"
 
@@ -34,6 +36,9 @@ app = FastAPI(
 )
 
 app.include_router(atlas_router)
+
+from app.analytics.api import router as analytics_router  # noqa: E402
+app.include_router(analytics_router)
 
 _artifact = None
 _artifact_loaded = False
@@ -60,6 +65,17 @@ class ForecastRequest(BaseModel):
     target_date: str
     obs_temperature: float | None = None
     nwp_temperature: float | None = None
+
+
+class ForecastTaskRequest(BaseModel):
+    task: str
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    horizon: int = Field(..., ge=1, le=365)
+    target_date: str
+    observed: float | None = None
+    nwp: float | None = None
+    field_id: str | None = None
 
 
 def _load_artifact():
@@ -177,6 +193,20 @@ def _load_forecast_engine():
     return _forecast_engine
 
 
+_multi_engine = None
+_multi_engine_loaded = False
+
+
+def _load_multivariate_engine():
+    global _multi_engine, _multi_engine_loaded
+    if not _multi_engine_loaded:
+        if os.path.exists(MULTIVARIATE_ARTIFACT_PATH):
+            from app.forecasting.engine import MultiVariableForecastEngine
+            _multi_engine = MultiVariableForecastEngine.load(MULTIVARIATE_ARTIFACT_PATH)
+        _multi_engine_loaded = True
+    return _multi_engine
+
+
 def _load_benchmark():
     """Published tolerance-accuracy tables (benchmark_competitors.py output)."""
     global _benchmark, _benchmark_loaded
@@ -224,6 +254,40 @@ def forecast(req: ForecastRequest) -> dict:
     out["longitude"] = req.longitude
     out["target_date"] = req.target_date
     return out
+
+
+@app.get("/v1/forecast/tasks")
+def forecast_task_catalog() -> dict:
+    """Variable-specific forecast task catalog (artifact-backed)."""
+    engine = _load_multivariate_engine()
+    return {
+        "artifact": MULTIVARIATE_ARTIFACT_PATH,
+        "available": engine is not None,
+        "tasks": engine.supported_tasks() if engine is not None else [],
+    }
+
+
+@app.post("/v1/forecast/tasks")
+def forecast_task(req: ForecastTaskRequest) -> dict:
+    """Serve one variable-specific forecast task (ForecastResult contract).
+
+    Unsupported task/horizon or a missing artifact returns an honest non-ok
+    result with null numbers instead of a fabricated prediction.
+    """
+    engine = _load_multivariate_engine()
+    if engine is None:
+        return {
+            "task": req.task, "status": "unavailable",
+            "center": None, "lower": None, "upper": None,
+            "detail": f"no multivariate forecast artifact at {MULTIVARIATE_ARTIFACT_PATH}",
+        }
+    try:
+        return engine.forecast(
+            req.task, req.latitude, req.longitude, req.horizon, req.target_date,
+            observed=req.observed, nwp=req.nwp, field_id=req.field_id)
+    except ValueError as exc:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/v1/benchmark")

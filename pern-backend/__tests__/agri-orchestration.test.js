@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 
 describe('source-health and forecast endpoints (contract)', () => {
-  const BASE = 'http://localhost:3100';
+  const BASE = process.env.PERN_TEST_BASE_URL || 'http://localhost:3101';
 
   it('GET /api/agriculture/fields/:id/source-health returns sources array', async () => {
     const res = await fetch(`${BASE}/api/agriculture/fields/field-001/source-health`);

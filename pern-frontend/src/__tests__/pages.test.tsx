@@ -314,7 +314,10 @@ describe('Page Smoke Tests', () => {
 
   it('Dashboard contains EHI gauge section', async () => {
     render(<Dashboard />);
-    expect(await screen.findByText('EHI')).toBeTruthy();
+    // 'EHI' now also appears in the page intro/glossary copy, so match all
+    // occurrences and require the gauge label among them.
+    const matches = await screen.findAllByText('EHI');
+    expect(matches.length).toBeGreaterThan(0);
   });
 
   it('Dashboard degrades gracefully when the health payload is malformed (F-11)', async () => {

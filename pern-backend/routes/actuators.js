@@ -11,9 +11,32 @@ const { withAuditLabel } = require('../middleware/audit-logger');
 const { requireRole } = require('../middleware/rbac');
 const { bruteForceProtection } = require('../middleware/brute-force');
 const { sendError } = require('../middleware/error-handler');
+const { resolveOrgScope } = require('../middleware/tenant');
+const mqttTopics = require('../protocols/mqtt-topics');
 
 const coreWriteLimiter = rateLimiter(60000, 60);
 const isFailure = (req, body) => Boolean(body && body.error);
+
+// Same tenant policy as routes/devices.js: req.orgId is resolved server-side;
+// only global tenants (admin/demo) may operate across organizations.
+function isGlobalTenant(req) {
+  return resolveOrgScope(req).maySelectOrg;
+}
+
+// Ownership check mirroring devices.js deviceAccess(): a device owned by
+// another organization (or not registered in this deployment) is reported as
+// 404 so existence is never leaked. A NULL owner maps to the default tenant.
+async function deviceAccess(req, deviceId) {
+  const device = await db.getDevice(deviceId).catch(() => null);
+  if (!device) return { allowed: false, device: null };
+  const deviceOrg = device.organization_id || 'default';
+  if (!isGlobalTenant(req) && deviceOrg !== req.orgId) return { allowed: false, device };
+  return { allowed: true, device };
+}
+
+function denyDevice(res) {
+  return sendError(res, Object.assign(new Error('Device not found'), { code: 'NOT_FOUND' }), 404);
+}
 
 router.post('/command', coreWriteLimiter, requireRole('admin', 'supervisor', 'operator'), bruteForceProtection(isFailure), withAuditLabel('actuator.command', 'actuator'), async (req, res) => {
   const { deviceId, actuator, command, params } = req.body || {};
@@ -29,6 +52,11 @@ router.post('/command', coreWriteLimiter, requireRole('admin', 'supervisor', 'op
   if (!req.orgId) {
     return sendError(res, Object.assign(new Error('Organization context required'), { code: 'ORG_REQUIRED' }), 403);
   }
+
+  // Gate BEFORE any command is logged or published: foreign/unknown ids get a
+  // uniform 404 (no existence leak).
+  const access = await deviceAccess(req, deviceId);
+  if (!access.allowed) return denyDevice(res);
 
   const logEntry = {
     deviceId,
@@ -47,7 +75,7 @@ router.post('/command', coreWriteLimiter, requireRole('admin', 'supervisor', 'op
   }
 
   const mqttClient = req.app.get('mqttClient');
-  const mqttTopic = `pern/devices/${deviceId}/actuators/${actuator}/command`;
+  const mqttTopic = mqttTopics.deviceCommand(deviceId, actuator);
   const mqttPayload = JSON.stringify({ command, params, ...logEntry });
 
   if (mqttClient && mqttClient.connected) {

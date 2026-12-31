@@ -8,7 +8,7 @@ All pern-ai endpoints are synchronous CPU/IO work executed in FastAPI's
 threadpool, so the Selector event loop is sufficient and avoids IOCP
 accept entirely. GDAL limits bound memory/cache pressure from COG reads.
 
-Usage: python run_server.py [--port 8000] [--host 127.0.0.1]
+Usage: python run_server.py [--port 8013] [--host 127.0.0.1]
 """
 import os
 
@@ -43,7 +43,7 @@ def selector_loop_factory():
 
 
 def main():
-    port = int(os.environ.get("PERN_AI_PORT", "8000"))
+    port = int(os.environ.get("PERN_AI_PORT", "8013"))
     host = os.environ.get("PERN_AI_HOST", "127.0.0.1")
     for i, a in enumerate(sys.argv):
         if a == "--port" and i + 1 < len(sys.argv):

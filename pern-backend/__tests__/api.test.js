@@ -272,6 +272,7 @@ describe('Actuator command route', () => {
   });
 
   it('accepts a valid command and warns honestly when MQTT is offline', async () => {
+    vi.spyOn(db, 'getDevice').mockResolvedValue({ id: 'd1', organization_id: 'org-a' });
     vi.spyOn(db, 'logActuatorCommand').mockResolvedValue({});
     const res = await request(makeApp())
       .post('/actuators/command')

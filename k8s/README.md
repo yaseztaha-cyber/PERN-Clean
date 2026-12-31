@@ -1,7 +1,7 @@
 # PERN — Kubernetes deployment
 
 Deploys three workloads: **pern-frontend** (nginx, :80), **pern-backend**
-(Node.js API, :3000) and **pern-ai** (FastAPI forecast microservice, :8000).
+(Node.js API, :3101) and **pern-ai** (FastAPI forecast microservice, :8013).
 Ingress routes `/api` → backend and `/` → frontend on one hostname.
 
 ## 0. Prerequisites
@@ -40,7 +40,8 @@ the real endpoints — otherwise the backend's egress is denied.
 ```bash
 # 2.1 Real secrets FIRST (never apply secret.yaml with REPLACE_ME values):
 kubectl create secret generic pern-secrets \
-  --from-literal=DATABASE_URL='postgresql://pern:<pw>@postgres:5432/pern_db' \
+  --from-literal=DATABASE_URL='postgresql://pern:<pw>@postgres:5432/pern_clean_dev' \
+  --from-literal=PERN_ORIGINAL_DB_FINGERPRINT='<sha256 of original host|port|db>' \
   --from-literal=JWT_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")" \
   --from-literal=SMTP_HOST=smtp.example.com --from-literal=SMTP_PORT=587 \
   --from-literal=SMTP_USER=<user> --from-literal=SMTP_PASS=<pass> \
@@ -63,7 +64,7 @@ Replace `pern.example.com` in `k8s/ingress.yaml` and `ALLOWED_ORIGINS` in
 
 - Backend probes: startup+liveness `/health/live`, readiness `/health/ready`
   (both public — no token required; readiness reports database + MQTT state).
-- Frontend probes: `GET /` on :80. AI probes: `GET /health` on :8000.
+- Frontend probes: `GET /` on :80. AI probes: `GET /health` on :8013.
 - HPAs scale on CPU utilization; resource requests are set on every container
   (required for utilization math).
 

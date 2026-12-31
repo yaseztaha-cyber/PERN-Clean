@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "kind": "models",
+  "updated_at": "2026-12-23T18:40:06.859302+00:00",
+  "entries": [
+    {
+      "model_id": "nasa_power_t2m_h1_ridge",
+      "version": "1",
+      "target": "next_day_t2m_c",
+      "features": [
+        "y_origin",
+        "lag1",
+        "lag7",
+        "roll7",
+        "roll30",
+        "anomaly_origin",
+        "clim_target",
+        "sin_doy_t",
+        "cos_doy_t",
+        "sin_doy_o",
+        "cos_doy_o",
+        "lat",
+        "lon",
+        "origin_temperature",
+        "origin_temperature_max",
+        "origin_temperature_min",
+        "origin_humidity",
+        "origin_wind_speed",
+        "origin_precipitation"
+      ],
+      "dataset_version": "nasa_power_t2m_5y_nile_delta@5c8416d756f5",
+      "metrics": {
+        "mae": 1.0187,
+        "rmse": 1.3217,
+        "bias": 0.5409,
+        "mase": 0.5196,
+        "r2": 0.9471
+      },
+      "validation": {
+        "protocol": "temporal",
+        "n_test": 5824
+      },
+      "status": "rejected",
+      "card_path": "cards/nasa_power_t2m_h1_ridge_v1.md",
+      "baseline_comparison": {
+        "baseline": "persistence",
+        "baseline_mae": 0.9129,
+        "baseline_rmse": 1.2729,
+        "delta_mae": 0.1058,
+        "delta_rmse": 0.0488
+      },
+      "run_id": "run_545ddbc0fb01e625",
+      "conclusion": "selected by calibration RMSE but its locked-test RMSE is worse than the persistence baseline; rejected, not promoted.",
+      "registered_at": "2026-12-23T18:40:06.756022+00:00",
+      "history": [
+        {
+          "ts": "2026-12-23T18:40:06.756022+00:00",
+          "from": null,
+          "to": "rejected",
+          "reason": "registered"
+        }
+      ]
+    },
+    {
+      "model_id": "nasa_power_t2m_h1_random_forest",
+      "version": "1",
+      "target": "next_day_t2m_c",
+      "features": [
+        "y_origin",
+        "lag1",
+        "lag7",
+        "roll7",
+        "roll30",
+        "anomaly_origin",
+        "clim_target",
+        "sin_doy_t",
+        "cos_doy_t",
+        "sin_doy_o",
+        "cos_doy_o",
+        "lat",
+        "lon",
+        "origin_temperature",
+        "origin_temperature_max",
+        "origin_temperature_min",
+        "origin_humidity",
+        "origin_wind_speed",
+        "origin_precipitation"
+      ],
+      "dataset_version": "nasa_power_t2m_5y_nile_delta@5c8416d756f5",
+      "metrics": {
+        "mae": 0.8983,
+        "rmse": 1.2018,
+        "bias": 0.1942,
+        "mase": 0.4582,
+        "r2": 0.9563
+      },
+      "validation": {
+        "protocol": "temporal",
+        "n_test": 5824
+      },
+      "status": "experimental",
+      "card_path": "cards/nasa_power_t2m_h1_random_forest_v1.md",
+      "baseline_comparison": {
+        "baseline": "persistence",
+        "baseline_mae": 0.9129,
+        "baseline_rmse": 1.2729,
+        "delta_mae": -0.0146,
+        "delta_rmse": -0.0711
+      },
+      "run_id": "run_545ddbc0fb01e625",
+      "conclusion": "best candidate on the locked test and better than persistence, but the pre-registered selection rule did not choose it; descriptive only, no post-hoc promotion.",
+      "registered_at": "2026-12-23T18:40:06.857677+00:00",
+      "history": [
+        {
+          "ts": "2026-12-23T18:40:06.857677+00:00",
+          "from": null,
+          "to": "experimental",
+          "reason": "registered"
+        }
+      ]
+    }
+  ]
+}

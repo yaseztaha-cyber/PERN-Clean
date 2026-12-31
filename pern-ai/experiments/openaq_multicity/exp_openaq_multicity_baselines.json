@@ -1,0 +1,259 @@
+{
+  "experiment": "openaq_multicity_pm25_baselines",
+  "generated_at": "2026-12-23T18:41:16.120500+00:00",
+  "status": "infeasible for learned models - baselines documented only",
+  "dataset": {
+    "dataset_id": "openaq_multicity_pm25",
+    "path": "experiments\\openaq_multicity\\openaq_multicity_frame.csv",
+    "sha256": "f64c95df0f2bb05faabdbc4046bcb5b7473e464a7a68e53eb13bd199562fee5a",
+    "rows": 175,
+    "target": "target",
+    "source": "OpenAQ v3 sensor measurements (fetch_openaq_multicity.py)",
+    "provenance": "external_observation",
+    "units": {
+      "target": "ug/m3"
+    },
+    "columns": [
+      "ts",
+      "latitude",
+      "longitude",
+      "target",
+      "city"
+    ],
+    "stats": {
+      "rows": 175,
+      "columns": [
+        "ts",
+        "latitude",
+        "longitude",
+        "target",
+        "city"
+      ],
+      "target_missing": 0,
+      "target_missing_frac": 0.0,
+      "target_sentinel_count": 0,
+      "target_stats": {
+        "min": 4.32,
+        "max": 196.98,
+        "mean": 42.77274285714286,
+        "std": 31.911264692465227
+      },
+      "ts_min": "2023-05-07 00:00:00",
+      "ts_max": "2023-11-06 00:00:00",
+      "n_sites": 3,
+      "duplicated_site_ts": 0,
+      "rows_per_site": {
+        "min": 43,
+        "max": 87
+      },
+      "median_gap_days": 1.0,
+      "max_gap_days": 7.0,
+      "mean_daily_coverage_frac": 0.9233,
+      "missing_frac": {}
+    },
+    "notes": "daily PM2.5 per station; no weather covariates; duplicated station labels collapsed to one city_primary (42 duplicate rows dropped)",
+    "created_at": "2026-12-23T18:40:41.380516+00:00",
+    "record_id": "openaq_multicity_pm25@f64c95df0f2b"
+  },
+  "task": {
+    "target": "next-day daily-mean PM2.5 (ug/m3)",
+    "horizon_days": 1,
+    "frequency": "1 day"
+  },
+  "stations": [
+    {
+      "latitude": -25.625702,
+      "longitude": 27.851825,
+      "cities": [
+        "Johannesburg"
+      ]
+    },
+    {
+      "latitude": 30.04147,
+      "longitude": 31.23289,
+      "cities": [
+        "Cairo",
+        "Cairo_Walkthru"
+      ]
+    },
+    {
+      "latitude": 35.841111,
+      "longitude": 139.885,
+      "cities": [
+        "Tokyo"
+      ]
+    }
+  ],
+  "duplicate_station_aliases": {
+    "30.04147,31.23289": [
+      "Cairo",
+      "Cairo_Walkthru"
+    ]
+  },
+  "rows_per_city": [
+    {
+      "city": "Cairo",
+      "n": 43,
+      "ts_min": "2023-09-25",
+      "ts_max": "2023-11-06",
+      "target_mean": 51.6093023256,
+      "target_std": 13.240497652
+    },
+    {
+      "city": "Johannesburg",
+      "n": 87,
+      "ts_min": "2023-05-07",
+      "ts_max": "2023-08-27",
+      "target_mean": 56.1062068966,
+      "target_std": 33.7560101881
+    },
+    {
+      "city": "Tokyo",
+      "n": 45,
+      "ts_min": "2023-07-27",
+      "ts_max": "2023-09-09",
+      "target_mean": 8.5508888889,
+      "target_std": 2.6379665225
+    }
+  ],
+  "run_id": "run_f150dd5c75aea91c",
+  "split": {
+    "n_train": 92,
+    "n_calib": 31,
+    "n_test": 31,
+    "dropped_missing_feature_rows": 10,
+    "train_origin_max": "2023-10-19 00:00:00",
+    "calib_origin_min": "2023-07-18 00:00:00",
+    "calib_origin_max": "2023-10-28 00:00:00",
+    "test_origin_min": "2023-08-04 00:00:00",
+    "test_origin_max": "2023-11-05 00:00:00",
+    "feature_columns": [
+      "y_origin",
+      "lag1",
+      "anomaly_origin",
+      "clim_target",
+      "sin_doy_t",
+      "cos_doy_t",
+      "sin_doy_o",
+      "cos_doy_o",
+      "lat",
+      "lon"
+    ],
+    "mase_denominator": 18.5107,
+    "mase_season_steps": 7,
+    "freq": "D",
+    "steps_per_day": 1.0,
+    "split_by": "rows",
+    "lag_steps": [
+      1
+    ],
+    "roll_steps": [],
+    "roll_min_periods": null,
+    "rho_anomaly_train": 0.4624
+  },
+  "models": {
+    "persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 31,
+        "mae": 17.0058,
+        "rmse": 25.45,
+        "bias": -1.2245,
+        "mase": 0.9187,
+        "r2": 0.3173
+      },
+      "test": {
+        "n": 31,
+        "mae": 15.0477,
+        "rmse": 23.7001,
+        "bias": 2.9148,
+        "mase": 0.8129,
+        "r2": 0.4527
+      },
+      "test_interval": {
+        "coverage": 0.871,
+        "mean_width": 95.1961,
+        "qhat_calib": 47.5981
+      }
+    },
+    "seasonal_naive": {
+      "kind": "baseline",
+      "calib": {
+        "n": 26,
+        "mae": 21.2231,
+        "rmse": 33.0153,
+        "bias": -0.0369,
+        "mase": 1.1465,
+        "r2": -0.0789
+      },
+      "test": {
+        "n": 28,
+        "mae": 18.0043,
+        "rmse": 28.5546,
+        "bias": -0.8879,
+        "mase": 0.9726,
+        "r2": 0.2619
+      },
+      "test_interval": {
+        "coverage": 0.9286,
+        "mean_width": 139.9646,
+        "qhat_calib": 69.9823
+      }
+    },
+    "climatology": {
+      "kind": "baseline",
+      "calib": {
+        "n": 31,
+        "mae": 23.1582,
+        "rmse": 32.9326,
+        "bias": -18.8546,
+        "mase": 1.2511,
+        "r2": -0.1432
+      },
+      "test": {
+        "n": 31,
+        "mae": 32.1773,
+        "rmse": 46.1333,
+        "bias": -25.6142,
+        "mase": 1.7383,
+        "r2": -1.0737
+      },
+      "test_interval": {
+        "coverage": 0.7742,
+        "mean_width": 127.739,
+        "qhat_calib": 63.8695
+      }
+    },
+    "anomaly_persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 31,
+        "mae": 15.597,
+        "rmse": 23.4243,
+        "bias": -7.3998,
+        "mase": 0.8426,
+        "r2": 0.4217
+      },
+      "test": {
+        "n": 31,
+        "mae": 24.1587,
+        "rmse": 31.2675,
+        "bias": -7.4128,
+        "mase": 1.3051,
+        "r2": 0.0474
+      },
+      "test_interval": {
+        "coverage": 0.9032,
+        "mean_width": 106.5786,
+        "qhat_calib": 53.2893
+      }
+    }
+  },
+  "why_no_learned_model": [
+    "Largest site has 87 daily rows (smallest 43); after the locked split a site keeps only ~20% for test.",
+    "No weather covariates: temperature/humidity/wind are NaN for every row.",
+    "Two city labels can resolve to the same OpenAQ station, so the number of independent series is smaller than the number of labels (42 duplicate rows were dropped).",
+    "A learned correction on a few dozen training rows would not be distinguishable from noise; only baselines are honest here."
+  ],
+  "note": null
+}

@@ -36,7 +36,10 @@
  * If the session store is unreachable, rotation returns 'unavailable'
  * (HTTP 503) and mints nothing. Access tokens stay stateless and short-lived
  * (ACCESS_EXPIRES): a revoked session blocks refresh immediately, and its
- * access token dies with its 15-minute expiry at the latest.
+ * access token dies with its 15-minute expiry at the latest. Explicit
+ * revocations are additionally recorded in auth.js's short-lived, process-local
+ * access-token denylist, so the instance that handled the logout (or detected
+ * reuse) refuses the access token immediately instead of at expiry.
  *
  * Legacy tokens issued before rotation existed carry no `sid`. They are still
  * accepted once and upgraded to a stateful token (documented transition; they
@@ -47,7 +50,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const logger = require('../utils/logger');
-const { _JWT_SECRET } = require('../auth');
+const { _JWT_SECRET, noteAccessTokenRevoked } = require('../auth');
 
 const REFRESH_EXPIRES = process.env.JWT_REFRESH_EXPIRES || '30d';
 const REUSE_GRACE_MS = Number(process.env.REFRESH_REUSE_GRACE_MS || 10000);
@@ -213,6 +216,7 @@ async function rotateRefreshToken(token, context = {}) {
         const recentlyRotated = revokedAt > 0 && Date.now() - revokedAt < REUSE_GRACE_MS;
         if (recentlyRotated) return { ok: false, reason: 'reuse-recent' };
         await sessionStore.revokeFamily(parsed.family);
+        noteAccessTokenRevoked({ family: parsed.family, userId });
         return { ok: false, reason: 'reuse' };
       }
       return { ok: false, reason: 'unknown-session' };
@@ -220,6 +224,7 @@ async function rotateRefreshToken(token, context = {}) {
     if (claimed.user_id !== userId) {
       // A valid token cannot name another user's session; treat as tampering.
       await sessionStore.revokeFamily(parsed.family);
+      noteAccessTokenRevoked({ family: parsed.family, userId });
       return { ok: false, reason: 'reuse' };
     }
     const nextId = makeSessionId(parsed.family, parsed.generation + 1);
@@ -267,8 +272,10 @@ async function revokeCurrentSession({ accessToken, refreshToken } = {}) {
   try {
     if (sessionId) {
       await sessionStore.revoke(sessionId);
+      noteAccessTokenRevoked({ sessionId, userId });
     } else {
       await sessionStore.revokeAll(userId);
+      noteAccessTokenRevoked({ userId });
     }
     return { userId, revoked: true };
   } catch (err) {
@@ -282,6 +289,7 @@ async function revokeAllSessions(userId) {
   if (!userId) return false;
   try {
     await sessionStore.revokeAll(userId);
+    noteAccessTokenRevoked({ userId });
     return true;
   } catch (err) {
     logger.warn('[Auth] Could not revoke all sessions', { error: err.message });

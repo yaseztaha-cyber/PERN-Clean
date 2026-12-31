@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
 // Live contract tests for the integrated Environmental Atlas routes.
-// Require backend (:3100) + pern-ai (:8000) running with shared PostgreSQL.
+// Require backend (:3101) + pern-ai (:8013) running with shared PostgreSQL.
 describe('environmental atlas integration (live)', () => {
-  const BASE = 'http://localhost:3100';
+  const BASE = process.env.PERN_TEST_BASE_URL || 'http://localhost:3101';
 
   it('GET /api/atlas/layers returns the layer catalogue', async () => {
     const res = await fetch(`${BASE}/api/atlas/layers`);

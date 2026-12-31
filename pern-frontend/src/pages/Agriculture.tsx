@@ -1,16 +1,25 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, type ReactNode } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
 import { apiClient } from '../lib/api-client';
 import { useI18n } from '../lib/i18n';
-import { PageHeader, Card, Btn, Pill, LoadingState } from '../components/ui';
+import { LoadingState } from '../components/ui';
+import {
+  PageBar, TabBar, Section, Panel, Facts, Tag, SearchField, EmptyNote,
+} from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
+import {
+  Button, IconButton, Select, TextField, Callout, DataTable, Menu, menuItem,
+  type Col,
+} from '../components/ui/ds';
+import { Disclosure, FieldOutline, Metrics } from '../components/agriculture/agri-kit';
 import { NdviExplainer, QualityBadge } from '../components/evidence';
-import { MapContainer, TileLayer, Polygon, Marker, Popup, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Polygon, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Sprout, MapPin, Plus, Trash2, Satellite, Droplets, Thermometer, Wind, CloudRain,
-  Search, X, Pencil, Check, Sparkles, Send, AlertTriangle, Clock, Leaf, CheckCircle2, Cpu,
+  X, Pencil, Check, Sparkles, Send, AlertTriangle, Clock, Leaf, CheckCircle2, Cpu, Filter,
 } from 'lucide-react';
 import L from 'leaflet';
 import { CROPS, CROP_CATEGORIES, cropLabel, categoryLabel } from '../lib/agri-crops';
@@ -99,6 +108,19 @@ function fieldCenter(field: AgriField): [number, number] | null {
   return null;
 }
 
+/** Fits the map to the field outline once when the workspace map mounts/swaps fields. */
+function FitBoundsOnce({ coords }: { coords: [number, number][] }) {
+  const map = useMap();
+  const key = coords.map((c) => `${c[0]},${c[1]}`).join('|');
+  useEffect(() => {
+    if (coords.length >= 3) {
+      try { map.fitBounds(L.latLngBounds(coords), { padding: [24, 24], maxZoom: 15 }); } catch { /* keep default center */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return null;
+}
+
 function isValidLat(lat: number): boolean { return Number.isFinite(lat) && lat >= -90 && lat <= 90; }
 function isValidLng(lng: number): boolean { return Number.isFinite(lng) && lng >= -180 && lng <= 180; }
 
@@ -115,11 +137,36 @@ function fmtDate(iso: string | null | undefined, locale: 'en' | 'ar'): string {
 }
 
 function FreshnessPill({ label, t }: { label: string; t: (k: string, f?: string) => string }) {
-  const tone: Record<string, 'emerald' | 'cyan' | 'amber' | 'rose' | 'slate'> = {
-    current: 'emerald', forecast: 'cyan', historical: 'amber', stale: 'rose', unavailable: 'slate', noDate: 'slate',
+  const tone: Record<string, 'mineral' | 'accent' | 'amber' | 'alert' | undefined> = {
+    current: 'mineral', forecast: 'accent', historical: 'amber', stale: 'alert', unavailable: undefined, noDate: undefined,
   };
-  return <Pill tone={tone[label] || 'slate'}>{t(`agriculture.freshness.${label}`, label)}</Pill>;
+  return <Tag tone={tone[label]}>{t(`agriculture.freshness.${label}`, label)}</Tag>;
 }
+
+/* Workspace tabs mirror the reference field page: one tab per evidence area,
+   everything else stays reachable inside its tab. */
+const WORKSPACE_TABS = [
+  ['overview', 'Overview'],
+  ['assessment', 'Assessment'],
+  ['crop-health', 'Crop Health'],
+  ['soil', 'Soil'],
+  ['water', 'Water'],
+  ['weather', 'Weather'],
+  ['sensors', 'Sensors'],
+  ['history', 'History'],
+  ['reports', 'Reports'],
+  ['assistant', 'Assistant'],
+] as const;
+type WorkspaceTab = (typeof WORKSPACE_TABS)[number][0];
+
+const FIELD_FILTERS = [
+  ['all', 'All fields'],
+  ['usable', 'Usable observation'],
+  ['partial', 'Partial observation'],
+  ['no-usable', 'No usable observation'],
+  ['assessment', 'Assessment available'],
+  ['no-assessment', 'Assessment pending'],
+] as const;
 
 const STATUS_TONE: Record<string, 'emerald' | 'cyan' | 'amber' | 'rose' | 'slate'> = {
   healthy: 'emerald', monitor: 'cyan', warning: 'amber', critical: 'rose', insufficient_data: 'slate',
@@ -197,15 +244,10 @@ function WaporSection({ field }: { field: any }) {
   };
 
   return (
-    <Card>
-      <div className="font-semibold mb-2 flex items-center gap-2">
-        <Droplets size={16} className="text-[var(--cyan)]" /> {t('agri.wapor.title', 'Water & productivity (FAO WaPOR)')}
-        <Pill tone="cyan">FAO</Pill>
-      </div>
-      <div className="text-xs text-[var(--text-tertiary)] mb-3">{t('agri.wapor.subtitle', 'Remote-sensing water and productivity products — model estimates, not direct field measurements.')}</div>
+    <div>
       {loading && <LoadingState label={t('agri.wapor.loading', 'Loading WaPOR...')} />}
       {error && <div className="text-red-400 text-sm mb-2">{error}</div>}
-      {mapsets.length === 0 && !loading && <Btn variant="ghost" size="sm" onClick={loadMapsets}>{t('agri.wapor.products', 'Load WaPOR products')}</Btn>}
+      {mapsets.length === 0 && !loading && <Button variant="ghost" size="sm" onClick={loadMapsets}>{t('agri.wapor.products', 'Load WaPOR products')}</Button>}
       {mapsets.length > 0 && (
         <div className="space-y-2">
           <select value={mapsetCode} onChange={(e) => loadPeriods(e.target.value)}
@@ -218,7 +260,7 @@ function WaporSection({ field }: { field: any }) {
                 className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-xs flex-1">
                 {periods.slice(0, 20).map((p) => <option key={p.code} value={p.code}>{p.startDate} → {p.endDate}</option>)}
               </select>
-              <Btn variant="primary" size="sm" onClick={loadStats} disabled={statsLoading}>{statsLoading ? '…' : t('agri.wapor.loadStats', 'Field statistics')}</Btn>
+              <Button variant="primary" size="sm" onClick={loadStats} disabled={statsLoading}>{statsLoading ? '…' : t('agri.wapor.loadStats', 'Field statistics')}</Button>
             </div>
           )}
           {statsLoading && <div className="text-xs text-[var(--text-tertiary)]">{t('agri.wapor.loading', 'Loading...')}</div>}
@@ -241,7 +283,7 @@ function WaporSection({ field }: { field: any }) {
           <div className="text-[10px] text-[var(--text-tertiary)] mt-2">{t('agri.wapor.statsNote', 'Field statistics can be empty where the raster does not cover the field or the period is unavailable.')}</div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -290,15 +332,13 @@ function CrossSourceSection({ field, assessment }: { field: any; assessment: any
   const relLabel = relation === 'comparable' ? t('agri.cross.comparable', 'Comparable')
     : relation === 'partially' ? t('agri.cross.partially', 'Partially comparable')
     : t('agri.cross.notComparable', 'Not comparable');
-  const relTone = relation === 'comparable' ? 'emerald' : relation === 'partially' ? 'amber' : 'slate';
 
   return (
-    <Card>
-      <div className="font-semibold mb-2 flex items-center gap-2">
-        <Sparkles size={16} className="text-[var(--emerald)]" /> {t('agri.cross.title', 'Cross-source analysis')}
-        <span className="ms-auto"><Pill tone={relTone as any}>{relLabel}</Pill></span>
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Tag tone={relation === 'comparable' ? 'mineral' : relation === 'partially' ? 'amber' : undefined}>{relLabel}</Tag>
+        {loading && <span className="text-xs text-[var(--text-tertiary)]">{t('agri.wapor.loading', 'Loading...')}</span>}
       </div>
-      {loading && <div className="text-xs text-[var(--text-tertiary)]">{t('agri.wapor.loading', 'Loading...')}</div>}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
         <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
           <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agri.cross.ndviNpp', 'NDVI vs NPP')}</div>
@@ -315,7 +355,7 @@ function CrossSourceSection({ field, assessment }: { field: any; assessment: any
         </div>
       </div>
       <div className="text-[10px] text-[var(--text-tertiary)] mt-2">{detail}</div>
-    </Card>
+    </div>
   );
 }
 
@@ -373,17 +413,7 @@ function SoilSection({ field }: { field: any }) {
   const fmt = (v: number | null | undefined, d = 2) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
 
   return (
-    <Card>
-      <div className="flex items-center justify-between mb-1">
-        <div className="font-semibold flex items-center gap-2">
-          <Sprout size={16} className="text-[var(--emerald)]" /> {t('agri.soil.title', 'Soil Intelligence')}
-        </div>
-        <Pill tone="cyan">{t('agri.soil.source', 'SoilGrids · 250 m')}</Pill>
-      </div>
-      <div className="text-[11px] text-[var(--text-tertiary)] mb-4 leading-relaxed">
-        {t('agri.soil.subtitle', 'Mapped predictive soil properties (ISRIC SoilGrids). These are spatial model estimates, not laboratory samples from this field.')}
-      </div>
-
+    <div>
       {loading && (
         <div className="space-y-2 animate-pulse">
           <div className="h-4 bg-[var(--surface)] rounded w-1/3" />
@@ -424,7 +454,7 @@ function SoilSection({ field }: { field: any }) {
                 <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#a0522d' }} />{t('agri.soil.clay', 'Clay')} {fmt(clay)}%</span>
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-3">
-                <Pill tone="emerald">{t('agri.soil.derived', 'Derived USDA class')}: <strong>{texture.textureClass || '—'}</strong></Pill>
+                <Tag tone="mineral">{t('agri.soil.derived', 'Derived USDA class')}: <strong>{texture.textureClass || '—'}</strong></Tag>
                 <span className="text-[10px] text-[var(--text-tertiary)]">
                   {t('agri.soil.aggregate', 'Aggregate field-average composition')}
                   {typeof texture.sharedCoverage?.coveragePct === 'number' ? ` · ${fmt(texture.sharedCoverage.coveragePct, 1)}% ${t('agri.soil.coverage', 'coverage')}` : ''}
@@ -500,7 +530,7 @@ function SoilSection({ field }: { field: any }) {
           </div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -555,22 +585,12 @@ function FieldSensorsSection({ field }: { field: any }) {
   };
 
   const fmt = (v: any) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '—');
-  const connTone = (c: string) => c === 'connected' ? 'emerald' : c === 'stale' ? 'amber' : c === 'offline' ? 'rose' : 'slate';
+  const connTone = (c: string): 'mineral' | 'amber' | 'alert' | undefined => c === 'connected' ? 'mineral' : c === 'stale' ? 'amber' : c === 'offline' ? 'alert' : undefined;
   const assignedIds = new Set((devices || []).map((d: any) => d?.deviceId));
   const unassigned = (allDevices || []).filter((d: any) => !assignedIds.has(d?.id));
 
   return (
-    <Card>
-      <div className="flex items-center justify-between mb-1">
-        <div className="font-semibold flex items-center gap-2">
-          <Cpu size={16} className="text-[var(--emerald)]" /> {t('agri.fieldSensors.title', 'Field Sensor Network')}
-        </div>
-        <Pill tone="cyan">{t('agri.fieldSensors.badge', 'IOT DEVICES')}</Pill>
-      </div>
-      <div className="text-[11px] text-[var(--text-tertiary)] mb-4 leading-relaxed">
-        {t('agri.fieldSensors.subtitle', 'Physical IoT sensor devices assigned to this field. Readings are genuine device measurements.')}
-      </div>
-
+    <div>
       {loading && <div className="text-sm text-[var(--text-tertiary)]">{t('agri.fieldSensors.loading', 'Loading sensor network...')}</div>}
       {!loading && error && <div className="p-3 rounded-[var(--radius-sm)] bg-red-500/10 border border-red-500/30 text-xs text-red-500">{error}</div>}
 
@@ -589,11 +609,11 @@ function FieldSensorsSection({ field }: { field: any }) {
                   <div className="font-medium text-sm">{d.name || d.deviceId}</div>
                   <div className="text-[10px] text-[var(--text-tertiary)]">{d.type || 'sensor'} · assigned {new Date(d.assignedAt).toLocaleDateString()}</div>
                 </div>
-                <Pill tone={connTone(d.connection)}>{d.connection}</Pill>
+                <Tag tone={connTone(d.connection)}>{d.connection}</Tag>
               </div>
               <div className="flex gap-2 mt-2">
-                <Btn variant="ghost" size="sm" onClick={() => loadReadings(d.deviceId)}>{t('agri.fieldSensors.viewReadings', 'View Readings')}</Btn>
-                <Btn variant="danger" size="sm" onClick={() => unassign(d.deviceId)}>{t('agri.fieldSensors.unassign', 'Unassign')}</Btn>
+                <Button variant="ghost" size="sm" onClick={() => loadReadings(d.deviceId)}>{t('agri.fieldSensors.viewReadings', 'View Readings')}</Button>
+                <Button variant="danger" size="sm" onClick={() => unassign(d.deviceId)}>{t('agri.fieldSensors.unassign', 'Unassign')}</Button>
               </div>
             </div>
           ))}
@@ -605,9 +625,9 @@ function FieldSensorsSection({ field }: { field: any }) {
           <div className="text-xs font-medium text-[var(--text-secondary)] mb-2">{t('agri.fieldSensors.assignDevice', 'Assign a device to this field')}</div>
           <div className="flex flex-wrap gap-2">
             {(unassigned || []).slice(0, 20).map((d: any) => (
-              <Btn key={d.id} variant="ghost" size="sm" onClick={() => assign(d.id)}>
+              <Button key={d.id} variant="ghost" size="sm" onClick={() => assign(d.id)}>
                 <Plus size={12} /> {d.name || d.id}
-              </Btn>
+              </Button>
             ))}
           </div>
         </div>
@@ -626,7 +646,7 @@ function FieldSensorsSection({ field }: { field: any }) {
           </div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -636,6 +656,7 @@ export default function AgriculturePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedField, setSelectedField] = useState<AgriField | null>(null);
+  const [tab, setTab] = useState<WorkspaceTab>('overview');
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1078,11 +1099,6 @@ export default function AgriculturePage() {
     }));
   }, [weather, locale]);
 
-  const statusTone: Record<string, 'emerald' | 'amber' | 'rose' | 'slate' | 'cyan'> = {
-    conditions_observed: 'emerald', attention_suggested: 'amber', insufficient_evidence: 'slate',
-    historical_only: 'amber', data_unavailable: 'rose',
-  };
-
   if (loading) return <LoadingState label={t('agriculture.loading', 'Loading agricultural data...')} />;
 
   const suggested: { key: string; q: string }[] = [
@@ -1097,984 +1113,1208 @@ export default function AgriculturePage() {
   ];
 
   return (
-    <div dir={dir} className="max-w-[1400px] mx-auto space-y-6 agriculture-page">
-      <PageHeader
-        title={t('agriculture.title', 'Agriculture Intelligence')}
-        subtitle={t('agriculture.subtitle', 'Satellite-based agricultural monitoring and crop analysis')}
-        right={
-          <Btn variant="primary" onClick={showCreate ? () => setShowCreate(false) : openCreate}>
-            {showCreate ? <X size={14} /> : <Plus size={14} />} {showCreate ? t('agriculture.close', 'Close') : t('agriculture.addField', 'Add Field')}
-          </Btn>
-        }
+    <div dir={dir} className="agriculture-page mx-auto max-w-[1500px]">
+      {selectedField && !showCreate ? (
+        <PageBar
+          eyebrow={t('nav.agriculture', 'Agriculture')}
+          title={selectedField.name}
+          context={
+            <span className="flex flex-wrap items-center gap-2.5">
+              <span>{cropLabel(selectedField.crop_type || selectedField.current_crop, locale)}</span>
+              {selectedField.area_hectares ? <span className="num">{Number(selectedField.area_hectares).toFixed(2)} ha</span> : null}
+              {selectedField.planting_date ? <span>{t('agriculture.plantingDate', 'Planting Date')}: {fmtDate(selectedField.planting_date, locale)}</span> : null}
+            </span>
+          }
+          actions={
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedField(null)}>{t('agriculture.allFields', 'All fields')}</Button>
+              <a className="btn btn-sm btn-ghost" href={`#/atlas?field=${encodeURIComponent(selectedField.id)}`}>{t('agriculture.viewInAtlas', 'View in Atlas')}</a>
+              <Button size="sm" variant="primary" onClick={() => openEdit(selectedField)}><Pencil size={13} /> {t('agriculture.edit', 'Edit')}</Button>
+            </>
+          }
+          tabs={
+            <TabBar
+              label={t('agriculture.workspaceTabs', 'Field sections')}
+              current={tab}
+              onSelect={(id) => setTab(id as WorkspaceTab)}
+              items={WORKSPACE_TABS.map(([id, label]) => ({ id, label }))}
+            />
+          }
+        />
+      ) : (
+        <PageBar
+          eyebrow="Monitoring"
+          title={t('agriculture.title', 'Agriculture Intelligence')}
+          context={<span>{t('agriculture.subtitle', 'Satellite-based agricultural monitoring and crop analysis')}</span>}
+          actions={
+            <Button variant="primary" onClick={showCreate ? () => setShowCreate(false) : openCreate}>
+              {showCreate ? <X size={14} /> : <Plus size={14} />} {showCreate ? t('agriculture.close', 'Close') : t('agriculture.addField', 'Add Field')}
+            </Button>
+          }
+        />
+      )}
+
+      <PageIntro
+        question={selectedField && !showCreate
+          ? 'Is this field healthy, what changed, and what should you do next?'
+          : 'Which field needs attention, and what is the evidence behind its status?'}
+        detail={selectedField && !showCreate
+          ? 'Work through the tabs in order: Overview for the latest signal, Assessment for the recommendation, then Crop Health, Soil, Water, and Weather for evidence. Values are shown as measured, satellite-derived, or modeled where the source provides that.'
+          : 'Select a field to see its latest vegetation, soil, water, weather, and field assessment. If you have no fields yet, add one to start monitoring.'}
+        next={selectedField && !showCreate
+          ? [
+              { label: 'Compare on map', to: `/atlas?field=${encodeURIComponent(selectedField.id)}` },
+              { label: 'See area context', to: '/explorer' },
+              { label: 'Check alerts', to: '/alerts' },
+            ]
+          : [
+              { label: 'Investigate a location first', to: '/explorer' },
+              { label: 'View domain evidence', to: '/observatory' },
+            ]}
       />
 
       {error && (
-        <Card className="border-red-500/30 bg-red-500/5">
-          <div className="flex items-center justify-between">
-            <div className="text-red-400 text-sm">{error}</div>
-            <button className="text-xs text-[var(--text-tertiary)] hover:text-red-400" onClick={() => setError(null)}>{t('agriculture.close', 'Close')}</button>
+        <Callout tone="bad" className="mt-4">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-sm">{error}</span>
+            <button type="button" className="text-xs text-ink-3 hover:text-ink" onClick={() => setError(null)}>{t('agriculture.close', 'Close')}</button>
           </div>
-        </Card>
+        </Callout>
       )}
 
-      {showCreate && (
-        <Card>
-          <div className="font-semibold mb-3 flex items-center gap-2">
-            <Sprout size={16} /> {editingId ? t('agriculture.editField', 'Edit Field') : t('agriculture.newField', 'Register New Field')}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.fieldName', 'Field Name')} *</label>
-              <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={locale === 'ar' ? 'مثال: الحقل الشمالي' : 'e.g. North Plot'}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
+      {showCreate ? (
+        /* ---------- registration / edit workspace (reference FieldNew) ---------- */
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
+          <div className="order-2 min-w-0 lg:order-1">
+            <div className="overflow-hidden rounded-[8px] border border-line" style={{ height: 560 }}>
+              <MapContainer center={mapCenter} zoom={12} className="h-full w-full" scrollWheelZoom={true}>
+                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; OpenStreetMap' />
+                <MapClickCatcher active={showCreate} onPick={handleMapPick} />
+                {fields.map(field => {
+                  const coords = geoJsonToLatLngs(field.boundary_geojson);
+                  if (coords.length === 0) return null;
+                  return (
+                    <Polygon key={field.id} positions={coords}
+                      pathOptions={{ color: selectedField?.id === field.id ? '#10b981' : '#6366f1', fillColor: selectedField?.id === field.id ? '#10b981' : '#6366f1', fillOpacity: 0.2, weight: 2 }}
+                      eventHandlers={{ click: () => { setSelectedField(field); setMapMarker(null); } }} />
+                  );
+                })}
+                {mapMarker && (
+                  <Marker position={mapMarker} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
+                    <Popup>{showCreate ? t('agriculture.newFieldLocation', 'New field location') : t('agriculture.fieldCentre', 'Field centre')}</Popup>
+                  </Marker>
+                )}
+                {selectedCenter && !mapMarker && !showCreate && (
+                  <Marker position={selectedCenter} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
+                    <Popup>{selectedField?.name}</Popup>
+                  </Marker>
+                )}
+              </MapContainer>
             </div>
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.variety', 'Variety')}</label>
-              <input value={form.crop_variety} onChange={e => setForm({ ...form, crop_variety: e.target.value })} placeholder={t('agriculture.notes', 'Optional')}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-          </div>
-
-          <div className="mb-3">
-            <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.crop', 'Crop')} *</label>
-            <div className="relative">
-              <Search size={14} className="absolute text-[var(--text-disabled)]" style={{ insetInlineStart: '0.625rem', top: '0.625rem' }} />
-              <input type="text" placeholder={t('agriculture.searchCrops', 'Search crops...')} value={cropSearch}
-                onChange={e => setCropSearch(e.target.value)} style={{ paddingInlineStart: '2rem' }}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-            {form.crop_type && (
-              <div className="mt-1.5 text-xs text-[var(--emerald)] flex items-center gap-1"><Check size={12} /> {t('agriculture.cropSelected', 'Selected')}: {cropLabel(form.crop_type, locale)}</div>
-            )}
-            <div className="mt-2 max-h-[180px] overflow-y-auto space-y-2 border border-[var(--border)] rounded-[var(--radius-sm)] p-2">
-              {CROP_CATEGORIES.map(cat => {
-                const catCrops = filteredCrops.filter(c => c.category === cat.en);
-                if (catCrops.length === 0) return null;
-                return (
-                  <div key={cat.en}>
-                    <div className="text-[10px] font-semibold text-[var(--text-disabled)] uppercase tracking-wider mb-1 px-1">{categoryLabel(cat.en, locale)}</div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
-                      {catCrops.map(crop => (
-                        <button key={crop.id} onClick={() => setForm({ ...form, crop_type: crop.id })}
-                          className={`px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs text-start transition-all ${form.crop_type === crop.id ? 'border-[var(--emerald)] bg-[var(--emerald)]/10 text-[var(--emerald)]' : 'border-[var(--border)] hover:border-[var(--text-tertiary)] text-[var(--text-secondary)]'}`}>
-                          {locale === 'ar' ? crop.labelAr : crop.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-              {filteredCrops.length === 0 && <div className="text-xs text-[var(--text-disabled)] text-center py-4">{t('agriculture.noCropsMatch', 'No crops match your search')}</div>}
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-ink-3">
+              <MapPin size={12} /> {t('agriculture.mapPickHint', 'Click the map to set the field location.')}
             </div>
           </div>
 
-          <div className="mb-3">
-            <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.location', 'Location')}</label>
-            <div className="flex gap-2">
-              <input type="text" placeholder={t('agriculture.locationPlaceholder', 'Search a city or place')} value={locQuery}
-                onChange={e => setLocQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchLocation(); }}
-                className="flex-1 px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-              <Btn variant="ghost" onClick={searchLocation} disabled={locLoading}>{locLoading ? '...' : t('agriculture.search', 'Search')}</Btn>
-            </div>
-            {locError && <div className="text-xs text-red-400 mt-1">{locError}</div>}
-            {locResults.length > 0 && (
-              <div className="mt-1.5 border border-[var(--border)] rounded-[var(--radius-sm)] max-h-[160px] overflow-y-auto">
-                {locResults.map((r, i) => (
-                  <button key={i} onClick={() => pickLocation(r)} className="w-full text-start px-3 py-2 text-xs hover:bg-[var(--surface)] border-b border-[var(--border)] last:border-0">
-                    <div className="text-[var(--text-secondary)]">{r.display_name}</div>
-                    <div className="text-[10px] text-[var(--text-disabled)]" dir="ltr">{r.lat.toFixed(5)}, {r.lon.toFixed(5)}</div>
-                  </button>
-                ))}
-              </div>
-            )}
-            {pickedLocation && (
-              <div className="mt-1.5 text-xs text-[var(--emerald)] flex items-center gap-1"><MapPin size={12} /> {pickedLocation.label} <span dir="ltr">({pickedLocation.lat.toFixed(5)}, {pickedLocation.lng.toFixed(5)})</span></div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.latitude', 'Latitude')} *</label>
-              <input type="number" step="any" value={form.lat} onChange={e => setForm({ ...form, lat: e.target.value })} placeholder="-90..90" dir="ltr"
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.longitude', 'Longitude')} *</label>
-              <input type="number" step="any" value={form.lng} onChange={e => setForm({ ...form, lng: e.target.value })} placeholder="-180..180" dir="ltr"
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.areaHa', 'Area (ha)')} *</label>
-              <input type="number" step="any" min="0" value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} placeholder="2.5" dir="ltr"
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.plantingDate', 'Planting Date')}</label>
-              <input type="date" lang={locale} value={form.planting_date} onChange={e => setForm({ ...form, planting_date: e.target.value })}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-            <div>
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.expectedHarvest', 'Expected Harvest')}</label>
-              <input type="date" lang={locale} value={form.expected_harvest_date} onChange={e => setForm({ ...form, expected_harvest_date: e.target.value })}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-            <div className="md:col-span-3">
-              <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.notes', 'Notes')}</label>
-              <input type="text" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder={t('agriculture.notes', 'Optional')}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-            </div>
-          </div>
-
-          {!editingId && (
-            <div className="mb-3">
-              <button className="text-xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]" onClick={() => setShowAdvanced(!showAdvanced)}>
-                {showAdvanced ? t('agriculture.hideAdvanced', 'Hide advanced') : t('agriculture.advancedBoundary', 'Show advanced boundary options')}
-              </button>
-              {showAdvanced && (
-                <div className="mt-2">
-                  <label className="text-[10px] text-[var(--text-disabled)] uppercase block mb-1">{t('agriculture.boundaryLabel', 'Boundary GeoJSON (optional)')}</label>
-                  <textarea value={form.boundary} onChange={e => setForm({ ...form, boundary: e.target.value })}
-                    placeholder='{"type":"Polygon","coordinates":[[[lng,lat],...]]}' dir="ltr"
-                    className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm font-mono h-20" />
-                  <div className="text-[10px] text-[var(--text-disabled)] mt-1">{t('agriculture.boundaryHint', 'If left empty, an approximate square is generated.')}</div>
+          <aside className="order-1 min-w-0 lg:order-2">
+            <div className="rounded-[8px] border border-line bg-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-lg font-medium text-ink">
+                  <Sprout size={18} /> {editingId ? t('agriculture.editField', 'Edit Field') : t('agriculture.newField', 'Register New Field')}
                 </div>
-              )}
-            </div>
-          )}
-
-          {formError && <div className="mb-3 text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-[var(--radius-sm)] px-3 py-2">{formError}</div>}
-
-          <div className="flex gap-2">
-            <Btn variant="primary" onClick={saveField} disabled={saving}>{saving ? t('agriculture.saving', 'Saving...') : editingId ? t('agriculture.saveChanges', 'Save Changes') : t('agriculture.createField', 'Create Field')}</Btn>
-            <Btn variant="ghost" onClick={() => setShowCreate(false)}>{t('agriculture.cancel', 'Cancel')}</Btn>
-          </div>
-        </Card>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-1 space-y-3">
-          <div className="text-sm font-semibold text-[var(--text-secondary)]">{t('agriculture.registeredFields', 'Registered Fields')} ({fields.length})</div>
-          {fields.length > 1 && (
-            <div className="space-y-2">
-              <input type="search" value={fieldSearch} onChange={e => setFieldSearch(e.target.value)}
-                placeholder={t('agriculture.searchFields', 'Search fields by name or crop…')}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-              <div className="flex flex-wrap gap-1">
-                {([
-                  ['all', 'All fields'],
-                  ['usable', 'Usable observation'],
-                  ['partial', 'Partial observation'],
-                  ['no-usable', 'No usable observation'],
-                  ['assessment', 'Assessment available'],
-                  ['no-assessment', 'Assessment pending'],
-                ] as const).map(([key, label]) => (
-                  <button key={key} onClick={() => setFieldFilter(key)}
-                    className={`px-2 py-1 rounded-full text-[10px] border ${fieldFilter === key ? 'bg-[var(--emerald)]/15 border-[var(--emerald)] text-[var(--emerald)]' : 'border-[var(--border)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'}`}>
-                    {label}
-                  </button>
-                ))}
+                <Tag tone="accent">{editingId ? t('agriculture.edit', 'Edit') : t('agriculture.addField', 'Add Field')}</Tag>
               </div>
-            </div>
-          )}
-          {fields.length === 0 ? (
-            <Card className="text-center py-8 text-[var(--text-disabled)]">
-              <Sprout size={32} className="mx-auto mb-2 opacity-50" />
-              <div className="text-sm">{t('agriculture.noFields', 'No fields registered yet')}</div>
-              <div className="text-xs mt-1">{t('agriculture.noFieldsHint', 'Click "Add Field" to register your first field')}</div>
-            </Card>
-          ) : filteredFields.length === 0 ? (
-            <Card className="text-center py-6 text-[var(--text-disabled)]">
-              <div className="text-sm">No fields match the current filter.</div>
-            </Card>
-          ) : (
-            filteredFields.map(field => (
-              <Card key={field.id}
-                className={`cursor-pointer transition-all ${selectedField?.id === field.id ? 'ring-1 ring-[var(--emerald)]' : 'hover:bg-[var(--surface)]'}`}
-                onClick={() => { setSelectedField(field); setMapMarker(null); }}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium text-sm">{field.name}</div>
-                    <div className="text-xs text-[var(--text-tertiary)]">{cropLabel(field.crop_type || field.current_crop, locale)} · {field.area_hectares ? Number(field.area_hectares).toFixed(2) + ' ha' : '—'}{field.planting_date ? ` · planted ${fmtDate(field.planting_date, locale)}` : ''}</div>
-                  </div>
-                  <button onClick={(e) => { e.stopPropagation(); deleteField(field.id); }} className="p-1 rounded hover:bg-red-500/20 text-red-400"><Trash2 size={14} /></button>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {field.crop_type && <Pill tone="emerald">{cropLabel(field.crop_type, locale)}</Pill>}
-                  {field.latest_ndvi_mean != null ? (
-                    <>
-                      <span className="text-[10px] text-[var(--text-tertiary)]">NDVI {Number(field.latest_ndvi_mean).toFixed(3)} · {fmtDate(field.latest_ndvi_date, locale)}</span>
-                      <QualityBadge pct={field.latest_ndvi_coverage != null ? Number(field.latest_ndvi_coverage) : null} />
-                    </>
-                  ) : (
-                    <span className="text-[10px] text-amber-500">No usable recent observation</span>
+
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <TextField label={`${t('agriculture.fieldName', 'Field Name')} *`} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={locale === 'ar' ? 'مثال: الحقل الشمالي' : 'e.g. North Plot'} />
+                <TextField label={t('agriculture.variety', 'Variety')} value={form.crop_variety} onChange={e => setForm({ ...form, crop_variety: e.target.value })} placeholder={t('agriculture.notes', 'Optional')} />
+              </div>
+
+              <div className="mt-4">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm text-ink-2">{t('agriculture.crop', 'Crop')} *</span>
+                  {form.crop_type && (
+                    <Tag tone="mineral"><Check size={11} /> {t('agriculture.cropSelected', 'Selected')}: {cropLabel(form.crop_type, locale)}</Tag>
                   )}
-                  {field.has_assessment
-                    ? <Pill tone="emerald">Assessment available</Pill>
-                    : <Pill tone="slate">Assessment pending</Pill>}
                 </div>
-              </Card>
-            ))
-          )}
-        </div>
-
-        <div className="lg:col-span-2">
-          <Card className="h-[500px] p-0 overflow-hidden">
-            <MapContainer center={mapCenter} zoom={showCreate ? 12 : 5} className="h-full w-full" scrollWheelZoom={true}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; OpenStreetMap' />
-              <MapClickCatcher active={showCreate} onPick={handleMapPick} />
-              {fields.map(field => {
-                const coords = geoJsonToLatLngs(field.boundary_geojson);
-                if (coords.length === 0) return null;
-                return (
-                  <Polygon key={field.id} positions={coords}
-                    pathOptions={{ color: selectedField?.id === field.id ? '#10b981' : '#6366f1', fillColor: selectedField?.id === field.id ? '#10b981' : '#6366f1', fillOpacity: 0.2, weight: 2 }}
-                    eventHandlers={{ click: () => { setSelectedField(field); setMapMarker(null); } }} />
-                );
-              })}
-              {mapMarker && (
-                <Marker position={mapMarker} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
-                  <Popup>{showCreate ? t('agriculture.newFieldLocation', 'New field location') : t('agriculture.fieldCentre', 'Field centre')}</Popup>
-                </Marker>
-              )}
-              {selectedCenter && !mapMarker && !showCreate && (
-                <Marker position={selectedCenter} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
-                  <Popup>{selectedField?.name}</Popup>
-                </Marker>
-              )}
-            </MapContainer>
-          </Card>
-        </div>
-      </div>
-
-      {selectedField && report && (
-        <Card>
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <div className="font-semibold text-lg flex items-center gap-2"><Sprout size={18} /> {selectedField.name}</div>
-            <div className="flex items-center gap-2">
-              <Pill tone="emerald">{cropLabel(selectedField.crop_type, locale)}</Pill>
-              <a href={`#/atlas?field=${encodeURIComponent(selectedField.id)}`} className="text-xs text-[var(--emerald)] hover:underline">{t('agriculture.viewInAtlas', 'View in Atlas')}</a>
-              <Btn variant="ghost" onClick={() => openEdit(selectedField)}><Pencil size={13} /> {t('agriculture.edit', 'Edit')}</Btn>
-            </div>
-          </div>
-
-          {/* In-workspace navigation */}
-          <div className="flex flex-wrap gap-1.5 mb-4">
-            {([
-              ['ws-assessment', 'Assessment'],
-              ['ws-vegetation', 'Vegetation'],
-              ['ws-soil', 'Soil'],
-              ['ws-water', 'Water'],
-              ['ws-history', 'History'],
-            ] as const).map(([id, label]) => (
-              <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="px-2.5 py-1 rounded-full text-[10px] border border-[var(--border)] text-[var(--text-tertiary)] hover:text-[var(--emerald)] hover:border-[var(--emerald)]">
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Field situation overview — current evidence at a glance */}
-          <div className="mb-4 p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-            <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-2">{t('agriculture.situation', 'Field situation')}</div>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-[11px]">
-              <div>
-                <div className="text-[9px] uppercase text-[var(--text-disabled)]">Vegetation</div>
-                {cropLatest && cropLatest.mean != null ? (
-                  <div className="mt-0.5">NDVI {cropLatest.mean.toFixed(3)} · {fmtDate(cropLatest.date, locale)}<div style={{ marginTop: 2 }}><QualityBadge pct={cropLatest.coverage != null ? Number(cropLatest.coverage) : null} /></div></div>
-                ) : <div className="mt-0.5 text-amber-500">No usable observation</div>}
-              </div>
-              <div>
-                <div className="text-[9px] uppercase text-[var(--text-disabled)]">Assessment</div>
-                {apiAssessment ? (
-                  <div className="mt-0.5">{apiAssessment.status}{(apiAssessment as any).version ? ` · ${(apiAssessment as any).version}` : ''}</div>
-                ) : <div className="mt-0.5 text-[var(--text-tertiary)]">{apiAssessmentLoading ? 'Generating…' : 'Not published yet'}</div>}
-              </div>
-              {(['soil', 'wapor', 'weather'] as const).map(srcKey => {
-                const src = sourceHealth?.sources?.find((s: any) => String(s.source || '').toLowerCase().includes(srcKey));
-                return (
-                  <div key={srcKey}>
-                    <div className="text-[9px] uppercase text-[var(--text-disabled)]">{srcKey === 'wapor' ? 'Water' : srcKey[0].toUpperCase() + srcKey.slice(1)}</div>
-                    <div className="mt-0.5">
-                      {!sourceHealth ? <span className="text-[var(--text-tertiary)]">Checking…</span>
-                        : src ? <span className={src.usable ? 'text-[var(--emerald)]' : src.available ? 'text-amber-500' : 'text-[var(--text-disabled)]'}>{src.freshness}{src.observationDate ? ` · ${fmtDate(src.observationDate, locale)}` : ''}</span>
-                        : <span className="text-[var(--text-disabled)]">Unavailable</span>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Field Decision Center — authoritative backend assessment */}
-          {apiAssessmentLoading && (
-            <div className="mb-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)] animate-pulse">
-              <div className="h-4 bg-[var(--surface)] rounded w-1/3 mb-2" />
-              <div className="h-16 bg-[var(--surface)] rounded" />
-            </div>
-          )}
-          {apiAssessment && (
-            <div id="ws-assessment" className="mb-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-              <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
-                <div>
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('fdc.title', 'Field Decision Center')}</div>
-                  <Pill tone={STATUS_TONE[apiAssessment.status] || 'slate'}>
-                    {t(`fdc.${apiAssessment.status === 'healthy' ? 'good' : apiAssessment.status === 'monitor' ? 'needsAttention' : apiAssessment.status === 'warning' ? 'needsAttention' : apiAssessment.status === 'critical' ? 'critical' : 'insufficientData'}`, apiAssessment.status)}
-                  </Pill>
-                </div>
-                <div className="text-[10px] text-[var(--text-tertiary)] text-end">
-                  <div>{t('fdc.confidence', 'Confidence')}: {t(`agri.confidence.${apiAssessment.confidence}`, apiAssessment.confidence)}</div>
-                  <div>{t('fdc.dataCompleteness', 'Data completeness')}: {apiAssessment.completeness}%</div>
+                <SearchField label={t('agriculture.searchCrops', 'Search crops...')} placeholder={t('agriculture.searchCrops', 'Search crops...')} value={cropSearch} onChange={setCropSearch} />
+                <div className="mt-2 max-h-[180px] space-y-2 overflow-y-auto rounded-[6px] border border-line p-2">
+                  {CROP_CATEGORIES.map(cat => {
+                    const catCrops = filteredCrops.filter(c => c.category === cat.en);
+                    if (catCrops.length === 0) return null;
+                    return (
+                      <div key={cat.en}>
+                        <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-ink-3">{categoryLabel(cat.en, locale)}</div>
+                        <div className="grid grid-cols-2 gap-1.5 md:grid-cols-3">
+                          {catCrops.map(crop => (
+                            <button key={crop.id} onClick={() => setForm({ ...form, crop_type: crop.id })}
+                              className={`rounded-[6px] border px-2.5 py-1.5 text-start text-xs transition-all ${form.crop_type === crop.id ? 'border-accent bg-wash text-accent-text' : 'border-line text-ink-2 hover:border-line-2 hover:text-ink'}`}>
+                              {locale === 'ar' ? crop.labelAr : crop.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {filteredCrops.length === 0 && <div className="py-4 text-center text-xs text-ink-3">{t('agriculture.noCropsMatch', 'No crops match your search')}</div>}
                 </div>
               </div>
 
-              <div className="text-xs text-[var(--text-secondary)] mb-3 leading-relaxed">{apiAssessment.summary}</div>
-
-              {/* Source availability */}
-              {apiAssessment.sourceStatus && (
-                <div className="mb-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    {Object.entries(apiAssessment.sourceStatus as Record<string, string>).map(([k, v]) => (
-                      <span key={k} className="flex items-center gap-1 text-[10px] text-[var(--text-tertiary)] border border-[var(--border)] rounded-full px-2 py-0.5">
-                        {k}: <span className={`font-medium ${v === 'available' ? 'text-[var(--emerald)]' : v === 'partial' || v === 'historical' ? 'text-amber-500' : 'text-[var(--text-disabled)]'}`}>{t(`agri.sourceStatus.${v}`, v)}</span>
-                      </span>
+              <div className="mt-4">
+                <div className="mb-1.5 text-sm text-ink-2">{t('agriculture.location', 'Location')}</div>
+                <div className="flex gap-2">
+                  <SearchField className="min-w-0 flex-1" label={t('agriculture.location', 'Location')} placeholder={t('agriculture.locationPlaceholder', 'Search a city or place')} value={locQuery} onChange={setLocQuery} />
+                  <Button onClick={searchLocation} disabled={locLoading}>{locLoading ? '…' : t('agriculture.search', 'Search')}</Button>
+                </div>
+                {locError && <div className="mt-1 text-xs text-[var(--ds-alert)]">{locError}</div>}
+                {locResults.length > 0 && (
+                  <div className="mt-1.5 max-h-[160px] overflow-y-auto rounded-[6px] border border-line">
+                    {locResults.map((r, i) => (
+                      <button key={i} onClick={() => pickLocation(r)} className="block w-full border-b border-line px-3 py-2 text-start text-xs last:border-0 hover:bg-hover">
+                        <div className="text-ink-2">{r.display_name}</div>
+                        <div className="text-[10px] text-ink-3" dir="ltr">{r.lat.toFixed(5)}, {r.lon.toFixed(5)}</div>
+                      </button>
                     ))}
                   </div>
+                )}
+                {pickedLocation && (
+                  <div className="mt-1.5 flex items-center gap-1 text-xs text-[var(--ds-mineral)]"><MapPin size={12} /> {pickedLocation.label} <span dir="ltr">({pickedLocation.lat.toFixed(5)}, {pickedLocation.lng.toFixed(5)})</span></div>
+                )}
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <TextField label={`${t('agriculture.latitude', 'Latitude')} *`} type="number" step="any" dir="ltr" value={form.lat} onChange={e => setForm({ ...form, lat: e.target.value })} placeholder="-90..90" />
+                <TextField label={`${t('agriculture.longitude', 'Longitude')} *`} type="number" step="any" dir="ltr" value={form.lng} onChange={e => setForm({ ...form, lng: e.target.value })} placeholder="-180..180" />
+                <TextField label={`${t('agriculture.areaHa', 'Area (ha)')} *`} type="number" step="any" min="0" dir="ltr" value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} placeholder="2.5" />
+                <TextField label={t('agriculture.plantingDate', 'Planting Date')} type="date" lang={locale} value={form.planting_date} onChange={e => setForm({ ...form, planting_date: e.target.value })} />
+                <TextField label={t('agriculture.expectedHarvest', 'Expected Harvest')} type="date" lang={locale} value={form.expected_harvest_date} onChange={e => setForm({ ...form, expected_harvest_date: e.target.value })} />
+                <TextField className="col-span-2 md:col-span-2" label={t('agriculture.notes', 'Notes')} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder={t('agriculture.notes', 'Optional')} />
+              </div>
+
+              {!editingId && (
+                <div className="mt-4 border-t border-line pt-3">
+                  <button type="button" className="text-xs text-ink-3 hover:text-ink" onClick={() => setShowAdvanced(!showAdvanced)}>
+                    {showAdvanced ? t('agriculture.hideAdvanced', 'Hide advanced boundary options') : t('agriculture.advancedBoundary', 'Show advanced boundary options')}
+                  </button>
+                  {showAdvanced && (
+                    <div className="mt-2">
+                      <label className="mb-1 block text-[10px] uppercase text-ink-3">{t('agriculture.boundaryLabel', 'Boundary GeoJSON (optional)')}</label>
+                      <textarea value={form.boundary} onChange={e => setForm({ ...form, boundary: e.target.value })}
+                        placeholder='{"type":"Polygon","coordinates":[[[lng,lat],...]]}' dir="ltr"
+                        className="input h-20 w-full font-mono text-sm" />
+                      <div className="mt-1 text-[10px] text-ink-3">{t('agriculture.boundaryHint', 'If left empty, an approximate square is generated.')}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {formError && <Callout tone="bad" className="mt-4">{formError}</Callout>}
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button variant="primary" onClick={saveField} disabled={saving}>
+                  {saving ? t('agriculture.saving', 'Saving...') : editingId ? t('agriculture.saveChanges', 'Save Changes') : t('agriculture.createField', 'Create Field')}
+                </Button>
+                <Button variant="ghost" onClick={() => setShowCreate(false)}>{t('agriculture.cancel', 'Cancel')}</Button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      ) : selectedField ? (
+        /* ---------- field workspace (reference Field page) ---------- */
+        <div className="mt-6">
+          <div key={tab} className="anim-fade">
+
+            {tab === 'overview' && (
+              <div className="grid items-start gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                <div className="min-w-0">
                   {(() => {
-                    const incomplete = Object.entries(apiAssessment.sourceStatus as Record<string, string>)
-                      .filter(([, v]) => v !== 'available')
-                      .map(([k]) => k);
-                    if (incomplete.length === 0) return null;
-                    return (
-                      <div className="text-[10px] text-amber-500 mt-1.5 leading-relaxed">
-                        {t('agriculture.assessment.evidenceNote', 'Evidence consumed by this assessment is incomplete')} ({incomplete.join(', ')}). Findings are limited accordingly — treat conclusions that depend on those inputs with caution.
+                    const outline = geoJsonToLatLngs(selectedField.boundary_geojson);
+                    return outline.length >= 3 && selectedCenter ? (
+                      <div className="overflow-hidden rounded-lg border border-line" style={{ height: 'min(420px, 52dvh)', minHeight: 280 }}>
+                        <MapContainer center={selectedCenter} zoom={12} className="h-full w-full" scrollWheelZoom={true} attributionControl={true}>
+                          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; OpenStreetMap' />
+                          <Polygon positions={outline} pathOptions={{ color: '#10b981', fillColor: '#10b981', fillOpacity: 0.25, weight: 2, dashArray: '6 4' }} />
+                          <Marker position={selectedCenter} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
+                            <Popup><span dir="ltr">{selectedCenter[0].toFixed(5)}, {selectedCenter[1].toFixed(5)}</span></Popup>
+                          </Marker>
+                          <FitBoundsOnce coords={outline} />
+                        </MapContainer>
+                      </div>
+                    ) : (
+                      <div className="grid h-[min(420px,52dvh)] min-h-[280px] place-items-center rounded-lg bg-deep p-6">
+                        <FieldOutline coords={outline} size={320} className="h-auto max-w-full" />
                       </div>
                     );
                   })()}
-                </div>
-              )}
-
-              {/* Source health detail (cached background snapshot) */}
-              {sourceHealth && Array.isArray(sourceHealth.sources) && (
-                <div className="mb-3 pt-2 border-t border-[var(--border)]">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('fdc.sourceHealth', 'Source health')}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {sourceHealth.sources.map((s: any, i: number) => (
-                      <span key={i} className="flex items-center gap-1 text-[10px] text-[var(--text-tertiary)] border border-[var(--border)] rounded-full px-2 py-0.5">
-                        {s.source}: <span className={`font-medium ${s.usable ? 'text-[var(--emerald)]' : s.available ? 'text-amber-500' : 'text-[var(--text-disabled)]'}`}>{s.freshness}</span>
-                        {s.observationDate && <span className="text-[var(--text-disabled)]">· {new Date(s.observationDate).toLocaleDateString()}</span>}
-                      </span>
-                    ))}
+                  <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <div className="num text-4xl leading-none text-ink" style={{ fontWeight: 340 }}>
+                        {cropLatest?.mean != null ? cropLatest.mean.toFixed(2) : '—'}
+                      </div>
+                      <div className="num mt-1.5 text-sm text-ink-3">
+                        {cropLatest?.date
+                          ? `${t('agri.crop.latestObs', 'Latest observation')} · ${fmtDate(cropLatest.date, locale)}`
+                          : t('agri.crop.noProducts', 'No satellite vegetation observations for this field yet.')}
+                      </div>
+                    </div>
+                    {cropLatest && <QualityBadge pct={cropLatest.coverage != null ? Number(cropLatest.coverage) : null} />}
                   </div>
                 </div>
-              )}
 
-              {/* Forecast horizons */}
-              {forecast && forecast.horizons && (
-                <div className="mb-3 pt-2 border-t border-[var(--border)]">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('fdc.forecast', 'Forecast horizons')}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Object.entries(forecast.horizons as Record<string, any>).map(([k, v]) => (
-                      <span key={k} className="flex items-center gap-1 text-[10px] text-[var(--text-tertiary)] border border-[var(--border)] rounded-full px-2 py-0.5">
-                        {k}: <span className={`font-medium ${v.available ? 'text-[var(--emerald)]' : 'text-[var(--text-disabled)]'}`}>{v.available ? v.horizon : t('fdc.unavailable', 'unavailable')}</span>
-                      </span>
-                    ))}
+                <div className="min-w-0 lg:pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {apiAssessment ? (
+                      <Tag tone="accent">{t(`agriculture.status.${apiAssessment.status}`, apiAssessment.status)}</Tag>
+                    ) : (
+                      <Tag>{apiAssessmentLoading ? t('agriculture.assistant.thinking', 'Analyzing field data...') : t('agriculture.notPublished', 'Not published yet')}</Tag>
+                    )}
+                    {apiAssessment && <Tag>{t('fdc.confidence', 'Confidence')}: {t(`agri.confidence.${apiAssessment.confidence}`, apiAssessment.confidence)}</Tag>}
+                    {apiAssessment && <Tag>{t('fdc.dataCompleteness', 'Data completeness')}: {apiAssessment.completeness}%</Tag>}
+                  </div>
+
+                  <h2 className="mt-2 text-[2rem] leading-[1.18] text-ink" style={{ fontWeight: 430 }}>
+                    {cropLatest?.mean != null
+                      ? (cropDelta != null && Math.abs(cropDelta) > 0.05
+                        ? (cropDelta > 0 ? `Green cover rose by ${Math.abs(cropDelta).toFixed(2)}` : `Green cover fell by ${Math.abs(cropDelta).toFixed(2)}`)
+                        : `Green cover is ${cropLatest.mean.toFixed(2)}`)
+                      : 'No usable vegetation observation yet'}
+                  </h2>
+                  <p className="mt-3 max-w-[60ch] text-md text-ink-2">
+                    {apiAssessment?.summary || (apiAssessmentLoading
+                      ? t('agriculture.assistant.thinking', 'Analyzing field data...')
+                      : t('agriculture.assistant.pending', 'No published assessment yet. Satellite processing and assessment generation run automatically in the background; this section updates when a new version is published.'))}
+                  </p>
+                  <Button variant="primary" className="mt-5" onClick={() => setTab('assessment')}>{t('agriculture.openAssessment', 'Open the assessment')}</Button>
+
+                  <Facts className="mt-8 text-base" items={[
+                    [t('agriculture.crop', 'Crop'), cropLabel(selectedField.crop_type || selectedField.current_crop, locale)],
+                    [t('agriculture.areaHa', 'Area (ha)'), selectedField.area_hectares ? `${Number(selectedField.area_hectares).toFixed(2)} ha` : '—'],
+                    [t('agriculture.variety', 'Variety'), selectedField.crop_variety || '—'],
+                    [t('agriculture.plantingDate', 'Planting Date'), selectedField.planting_date ? fmtDate(selectedField.planting_date, locale) : '—'],
+                    [t('agriculture.expectedHarvest', 'Expected Harvest'), selectedField.expected_harvest_date ? fmtDate(selectedField.expected_harvest_date, locale) : '—'],
+                    selectedCenter ? [t('agriculture.centre', 'Centre'), <span key="c" className="num" dir="ltr">{selectedCenter[0].toFixed(5)}, {selectedCenter[1].toFixed(5)}</span>] : null,
+                  ]} />
+
+                  <div className="mt-8 border-t border-line pt-3">
+                    <div className="mb-1 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agriculture.situation', 'Field situation')}</div>
+                    <Facts items={[
+                      [t('agriculture.vegetation', 'Vegetation'), cropLatest?.mean != null
+                        ? <span className="num">{cropLatest.mean.toFixed(3)} · {fmtDate(cropLatest.date, locale)}</span>
+                        : <span className="text-[var(--ds-amber)]">{t('agriculture.noUsableObservation', 'No usable observation')}</span>],
+                      [t('agriculture.assessmentLabel', 'Assessment'), apiAssessment
+                        ? <span>{apiAssessment.status}{(apiAssessment as any).version ? ` · ${(apiAssessment as any).version}` : ''}</span>
+                        : <span className="text-ink-3">{apiAssessmentLoading ? t('agriculture.generating', 'Generating…') : t('agriculture.notPublished', 'Not published yet')}</span>],
+                      ...(['soil', 'wapor', 'weather'] as const).map(srcKey => {
+                        const src = sourceHealth?.sources?.find((s: any) => String(s.source || '').toLowerCase().includes(srcKey));
+                        return [
+                          srcKey === 'wapor' ? t('agriculture.water', 'Water') : srcKey === 'soil' ? t('agriculture.soilLabel', 'Soil') : t('agriculture.weather', 'Weather'),
+                          !sourceHealth ? <span className="text-ink-3">{t('agriculture.checking', 'Checking…')}</span>
+                            : src ? <span className={src.usable ? 'text-[var(--ds-mineral)]' : src.available ? 'text-[var(--ds-amber)]' : 'text-ink-3'}>{src.freshness}{src.observationDate ? ` · ${fmtDate(src.observationDate, locale)}` : ''}</span>
+                            : <span className="text-ink-3">{t('agriculture.unavailable', 'Unavailable')}</span>,
+                        ] as [ReactNode, ReactNode];
+                      }),
+                    ]} />
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Full-season outlook (persisted NDVI forecast runs) */}
-              <div className="mb-3 pt-2 border-t border-[var(--border)]">
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase">{t('agriculture.seasonOutlook', 'Full-season outlook (NDVI)')}</div>
-                  <button onClick={runSeasonForecast} disabled={forecastBusy} className="text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--text-tertiary)] hover:border-[var(--emerald)] disabled:opacity-50">
-                    {forecastBusy ? t('agriculture.running', 'Running…') : t('agriculture.runForecast', 'Run forecast')}
-                  </button>
-                </div>
-                {seasonForecastRun ? (
-                  <div className="text-xs text-[var(--text-secondary)] space-y-1">
-                    {(() => {
-                      const imm = seasonForecastValues.find((v: any) => v.horizon === 'immediate');
-                      const med = seasonForecastValues.filter((v: any) => v.horizon === 'medium').length;
-                      const sea = seasonForecastValues.filter((v: any) => v.horizon === 'seasonal').length;
-                      const rem = seasonForecastValues.filter((v: any) => v.horizon === 'remaining_season').length;
-                      return (
-                        <>
-                          <div>
-                            {imm
-                              ? <>{t('agriculture.immediate7', 'Next 7 days (persistence)')}: NDVI {imm.value} · {new Date(imm.target_time).toLocaleDateString()} <span className="text-[var(--text-disabled)]">(Forecast)</span></>
-                              : <span className="text-[var(--text-disabled)]">{t('agriculture.immediateUnavailable', 'Immediate horizon unavailable — no usable NDVI observations.')}</span>}
+            {tab === 'assessment' && (
+              <div id="ws-assessment" className="max-w-[900px]">
+                {apiAssessmentLoading && (
+                  <div className="space-y-2.5" aria-busy="true">
+                    <div className="skeleton h-4 w-1/3" />
+                    <div className="skeleton h-16" />
+                    <div className="skeleton h-24" />
+                  </div>
+                )}
+
+                {!apiAssessmentLoading && apiAssessmentError && (
+                  <Callout tone="warn">
+                    {apiAssessmentError === 'pending'
+                      ? t('agriculture.assistant.pending', 'No published assessment yet. Satellite processing and assessment generation run automatically in the background; this section updates when a new version is published.')
+                      : t('agriculture.assistant.failed', 'The request failed. Please try again.')}
+                  </Callout>
+                )}
+
+                {apiAssessment && (
+                  <div>
+                    <div className="flex flex-wrap items-start justify-between gap-6">
+                      <div className="min-w-0">
+                        <div className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('fdc.title', 'Field Decision Center')}</div>
+                        <h2 className="mt-1 text-2xl font-medium text-ink">
+                          {t(`fdc.${apiAssessment.status === 'healthy' ? 'good' : apiAssessment.status === 'monitor' ? 'needsAttention' : apiAssessment.status === 'warning' ? 'needsAttention' : apiAssessment.status === 'critical' ? 'critical' : 'insufficientData'}`, apiAssessment.status)}
+                        </h2>
+                        <p className="mt-2 max-w-[72ch] text-md text-ink-2">{apiAssessment.summary}</p>
+                      </div>
+                      <Facts className="w-full sm:w-[260px]" items={[
+                        [t('fdc.confidence', 'Confidence'), t(`agri.confidence.${apiAssessment.confidence}`, apiAssessment.confidence)],
+                        [t('fdc.dataCompleteness', 'Data completeness'), `${apiAssessment.completeness}%`],
+                      ]} />
+                    </div>
+
+                    {apiAssessment.sourceStatus && (
+                      <div className="mt-5">
+                        <div className="mb-1.5 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agriculture.sources', 'Sources')}</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {Object.entries(apiAssessment.sourceStatus as Record<string, string>).map(([k, v]) => (
+                            <Tag key={k} tone={v === 'available' ? 'mineral' : v === 'partial' || v === 'historical' ? 'amber' : undefined}>
+                              {k}: {t(`agri.sourceStatus.${v}`, v)}
+                            </Tag>
+                          ))}
+                        </div>
+                        {(() => {
+                          const incomplete = Object.entries(apiAssessment.sourceStatus as Record<string, string>)
+                            .filter(([, v]) => v !== 'available')
+                            .map(([k]) => k);
+                          if (incomplete.length === 0) return null;
+                          return (
+                            <div className="mt-1.5 text-xs leading-relaxed text-[var(--ds-amber)]">
+                              {t('agriculture.assessment.evidenceNote', 'Evidence consumed by this assessment is incomplete')} ({incomplete.join(', ')}). Findings are limited accordingly — treat conclusions that depend on those inputs with caution.
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
+
+                    <div className="mt-8 border-t border-line">
+                      {sourceHealth && Array.isArray(sourceHealth.sources) && (
+                        <Disclosure title={t('fdc.sourceHealth', 'Source health')} aside={<span className="num">{sourceHealth.sources.length}</span>}>
+                          <ul>
+                            {sourceHealth.sources.map((s: any, i: number) => (
+                              <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 text-sm last:border-0">
+                                <span className="text-ink-2">{s.source}</span>
+                                <span className="flex items-center gap-2">
+                                  <Tag tone={s.usable ? 'mineral' : s.available ? 'amber' : undefined}>{s.freshness}</Tag>
+                                  {s.observationDate && <span className="num text-xs text-ink-3">{fmtDate(s.observationDate, locale)}</span>}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </Disclosure>
+                      )}
+
+                      {forecast && forecast.horizons && (
+                        <Disclosure title={t('fdc.forecast', 'Forecast horizons')}>
+                          <ul>
+                            {Object.entries(forecast.horizons as Record<string, any>).map(([k, v]) => (
+                              <li key={k} className="flex items-center justify-between gap-3 border-b border-line py-2 text-sm last:border-0">
+                                <span className="text-ink-2">{k}</span>
+                                <Tag tone={v.available ? 'mineral' : undefined}>{v.available ? v.horizon : t('fdc.unavailable', 'unavailable')}</Tag>
+                              </li>
+                            ))}
+                          </ul>
+                        </Disclosure>
+                      )}
+
+                      <Disclosure title={t('agriculture.seasonOutlook', 'Full-season outlook (NDVI)')}>
+                        <div className="mb-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => runSeasonForecast()}
+                            disabled={forecastBusy}
+                            className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-3 hover:border-accent-text hover:text-ink disabled:opacity-50"
+                          >
+                            {forecastBusy ? t('agriculture.running', 'Running…') : t('agriculture.runForecast', 'Run forecast')}
+                          </button>
+                        </div>
+                        {seasonForecastRun ? (
+                          <div className="space-y-1">
+                            {(() => {
+                              const imm = seasonForecastValues.find((v: any) => v.horizon === 'immediate');
+                              const med = seasonForecastValues.filter((v: any) => v.horizon === 'medium').length;
+                              const sea = seasonForecastValues.filter((v: any) => v.horizon === 'seasonal').length;
+                              const rem = seasonForecastValues.filter((v: any) => v.horizon === 'remaining_season').length;
+                              return (
+                                <>
+                                  <div>
+                                    {imm
+                                      ? <>{t('agriculture.immediate7', 'Next 7 days (persistence)')}: NDVI {imm.value} · {new Date(imm.target_time).toLocaleDateString()} <span className="text-ink-3">(Forecast)</span></>
+                                      : <span className="text-ink-3">{t('agriculture.immediateUnavailable', 'Immediate horizon unavailable — no usable NDVI observations.')}</span>}
+                                  </div>
+                                  <div className="text-[10px] text-ink-3">
+                                    {t('agriculture.climatologyDays', 'Climatology days — medium: {n} · seasonal: {m} · remaining season: {k} (no value fabricated where history is missing)').replace('{n}', String(med)).replace('{m}', String(sea)).replace('{k}', String(rem))}
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </div>
-                          <div className="text-[10px] text-[var(--text-disabled)]">
-                            {t('agriculture.climatologyDays', 'Climatology days — medium: {n} · seasonal: {m} · remaining season: {k} (no value fabricated where history is missing)').replace('{n}', String(med)).replace('{m}', String(sea)).replace('{k}', String(rem))}
-                          </div>
-                        </>
-                      );
-                    })()}
+                        ) : (
+                          <div className="text-ink-3">{t('agriculture.noForecastRun', 'No forecast run yet for this field.')}</div>
+                        )}
+                      </Disclosure>
+
+                      {annualSummaries.length > 0 && (
+                        <Disclosure title={t('agriculture.annualIntelligence', 'Annual intelligence')} aside={<span className="num">{annualSummaries.length}</span>}>
+                          <ul>
+                            {annualSummaries.map((s: any) => (
+                              <li key={s.year} className="border-b border-line py-2 text-sm last:border-0">
+                                <span className="font-medium text-ink">{s.year}</span>
+                                {s.ndviMean != null && <span className="text-ink-2"> · NDVI mean {Number(s.ndviMean).toFixed(4)} · {s.ndviObsCount} usable obs{s.ndviValidCoverage != null ? ` · coverage ${Number(s.ndviValidCoverage).toFixed(1)}%` : ''}</span>}
+                                {s.insights?.[0]?.text && <div className="text-xs text-ink-3">{s.insights[0].text}</div>}
+                              </li>
+                            ))}
+                          </ul>
+                        </Disclosure>
+                      )}
+
+                      {simStatus && (
+                        <Disclosure title={t('agriculture.cropSimulation', 'Crop simulation (AquaCrop)')} aside={
+                          <Tag tone={simStatus.status === 'configured_uncalibrated' ? 'accent' : simStatus.status === 'experimental' ? 'mineral' : undefined}>{simStatus.status}</Tag>
+                        }>
+                          {(simStatus.checks || []).filter((c: any) => !c.ok).length > 0 && (
+                            <div className="mb-2 text-xs text-[var(--ds-amber)]">
+                              {t('agriculture.simMissingInputs', 'Missing inputs: {(names)}').replace('{(names)}', (simStatus.checks || []).filter((c: any) => !c.ok).map((c: any) => c.name).join(', '))}
+                            </div>
+                          )}
+                          <button onClick={runCropSim} disabled={simBusy || simStatus.status !== 'configured_uncalibrated'} className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-3 hover:border-accent-text disabled:opacity-50">
+                            {simBusy ? t('agriculture.running', 'Running…') : t('agriculture.runSimulation', 'Run simulation')}
+                          </button>
+                          {simResult && (
+                            <div className="mt-2 text-sm text-ink-2">
+                              {simResult.runId ? <>{t('agriculture.simRun', 'Run')} {simResult.runId} · {simResult.status} · </> : null}
+                              {simResult.outputs?.finalStats?.[0]
+                                ? <>{t('agriculture.simDryYield', 'Simulated dry yield')}: {simResult.outputs.finalStats[0].dry_yield_t_ha} t/ha <span className="text-ink-3">(Simulated, uncalibrated — not a forecast)</span></>
+                                : <span className="text-ink-3">{simResult.outputs?.error || simResult.outputs?.reason || t('agriculture.simNoResult', 'No simulated harvest recorded for this run.')}</span>}
+                            </div>
+                          )}
+                        </Disclosure>
+                      )}
+                    </div>
+
+                    <Section title={t('fdc.concerns', 'Main concerns')} className="mt-10">
+                      {(apiAssessment.findings || []).filter((f: any) => ['critical', 'warning', 'monitor'].includes(f.severity)).length > 0 ? (
+                        <ul className="border-t border-line">
+                          {(apiAssessment.findings || []).filter((f: any) => ['critical', 'warning', 'monitor'].includes(f.severity)).slice(0, 5).map((f: any, i: number) => (
+                            <li key={i} className="flex items-start gap-3 border-b border-line py-2.5 text-sm">
+                              <Tag tone={f.severity === 'critical' ? 'alert' : f.severity === 'warning' ? 'amber' : undefined}>{t(`agri.severity.${f.severity}`, f.severity)}</Tag>
+                              <span className="min-w-0 text-ink-2">{findingTitle(f, t)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-ink-3">{t('fdc.noConcerns', 'No concerning indicators detected from available evidence.')}</p>
+                      )}
+                    </Section>
+
+                    <Section title={t('fdc.recommendations', 'Priority recommendations')} className="mt-10">
+                      {(apiAssessment.recommendations || []).length > 0 ? (
+                        <ul className="border-t border-line">
+                          {(apiAssessment.recommendations || []).map((rec: any, i: number) => {
+                            const key = `${selectedField.id}:${rec.metric}`;
+                            const state = actionStates[key] || '';
+                            return (
+                              <li key={i} className="border-b border-line py-3">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="text-sm font-medium text-ink-2">{recAction(rec, t)}</div>
+                                  <Tag tone={rec.urgency === 'immediate' ? 'alert' : rec.urgency === 'within_24h' ? 'amber' : rec.urgency === 'within_3d' ? 'accent' : undefined}>
+                                    {t(`agri.urgency.${rec.urgency}`, rec.urgency)}
+                                  </Tag>
+                                </div>
+                                <div className="mt-1 text-xs text-ink-3">{t('fdc.whatToCheck', 'What to check')}: {recVerify(rec, t)}</div>
+                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                  {['planned', 'inProgress', 'completed', 'dismissed'].map(s => (
+                                    <button key={s} onClick={() => {
+                                      const newState = state === s ? '' : s;
+                                      setActionStates(prev => {
+                                        const next = { ...prev, [key]: newState };
+                                        try { localStorage.setItem('fdc_actions', JSON.stringify(next)); } catch { /* ignore */ }
+                                        return next;
+                                      });
+                                    }}
+                                      className={`rounded-full border px-2 py-0.5 text-[10px] ${state === s ? 'border-[var(--ds-accent)] bg-[var(--ds-accent)] text-[var(--ds-accent-ink)]' : 'border-line text-ink-3 hover:text-ink'}`}>
+                                      {t(`fdc.action.${s}`, s)}
+                                    </button>
+                                  ))}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-ink-3">{t('fdc.noRecommendations', 'No immediate action is supported by the available evidence. Continue routine monitoring.')}</p>
+                      )}
+                    </Section>
+
+                    {(apiAssessment.dataQuality?.missing?.length > 0) && (
+                      <div className="mt-8 border-t border-line pt-3">
+                        <div className="mb-1 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('fdc.missingInfo', 'Missing information')}</div>
+                        <div className="text-sm text-ink-3">{(apiAssessment.dataQuality?.missing || []).join(' · ')}</div>
+                      </div>
+                    )}
+
+                    <p className="mt-8 text-xs text-ink-3">{t('agri.report.thresholdsNote', 'Thresholds are general agronomic reference ranges and require expert validation.')}</p>
                   </div>
-                ) : (
-                  <div className="text-xs text-[var(--text-tertiary)]">{t('agriculture.noForecastRun', 'No forecast run yet for this field.')}</div>
+                )}
+
+                {assessment && (assessment.recommendations || []).length > 0 && (
+                  <Section title={t('agri.actions.title', 'Priority actions')} className="mt-12">
+                    <ul className="border-t border-line">
+                      {(assessment.recommendations || []).map((rec: any, i: number) => {
+                        const key = `${selectedField.id}:${rec.metric}`;
+                        const state = actionStates[key] || '';
+                        return (
+                          <li key={i} className="border-b border-line py-3">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="text-sm font-medium text-ink-2">{t(`agri.rec.${rec.metric}.action`, rec.metric)}</div>
+                              <Tag tone={rec.urgency === 'immediate' ? 'alert' : rec.urgency === 'within_24h' ? 'amber' : rec.urgency === 'within_3d' ? 'accent' : undefined}>
+                                {t(`agri.urgency.${rec.urgency}`, rec.urgency)}
+                              </Tag>
+                            </div>
+                            <div className="mt-1 text-xs text-ink-3">{t('agri.actions.verify', 'Verify')}: {t(`agri.rec.${rec.metric}.verify`, '')}</div>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              {['planned', 'in_progress', 'completed', 'dismissed'].map(s => (
+                                <button key={s} onClick={() => setActionStates(prev => ({ ...prev, [key]: state === s ? '' : s }))}
+                                  className={`rounded-full border px-2 py-0.5 text-[10px] ${state === s ? 'border-[var(--ds-accent)] bg-[var(--ds-accent)] text-[var(--ds-accent-ink)]' : 'border-line text-ink-3 hover:text-ink'}`}>
+                                  {t(`agri.actions.status.${s}`, s)}
+                                </button>
+                              ))}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Section>
                 )}
               </div>
+            )}
 
-              {/* Annual intelligence (persisted-evidence summaries) */}
-              {annualSummaries.length > 0 && (
-                <div className="mb-3 pt-2 border-t border-[var(--border)]">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agriculture.annualIntelligence', 'Annual intelligence')}</div>
-                  <div className="space-y-1">
-                    {annualSummaries.map((s: any) => (
-                      <div key={s.year} className="text-xs text-[var(--text-secondary)]">
-                        <span className="font-medium">{s.year}</span>
-                        {s.ndviMean != null && <> · NDVI mean {Number(s.ndviMean).toFixed(4)} · {s.ndviObsCount} usable obs{s.ndviValidCoverage != null ? ` · coverage ${Number(s.ndviValidCoverage).toFixed(1)}%` : ''}</>}
-                        {s.insights?.[0]?.text && <div className="text-[10px] text-[var(--text-tertiary)]">{s.insights[0].text}</div>}
+            {tab === 'crop-health' && (
+              <div id="ws-vegetation" className="max-w-[1000px]">
+                <Section
+                  title={t('agri.crop.title', 'Crop Health & Growth')}
+                  desc={<>{t('agri.crop.satelliteDerived', 'Satellite-derived NDVI observation')} · {t('agri.crop.notHealth', 'An absolute NDVI value is not a direct measurement of crop health.')}</>}
+                  actions={<Tag tone="accent">{t('agri.cropHealth.source', 'Sentinel-2 NDVI')}</Tag>}
+                >
+                  {products.length === 0 && (
+                    <EmptyNote title={t('agri.crop.noProducts', 'No satellite vegetation observations for this field yet.')}>
+                      {t('agri.vegetation.unavailableDetail', 'No processed satellite vegetation product exists for this field yet.')}
+                    </EmptyNote>
+                  )}
+                  {products.length === 1 && <Callout tone="warn" className="mt-3">{t('agri.crop.singleProduct', 'Only one observation available; more acquisitions are needed for trend analysis.')}</Callout>}
+
+                  {cropLatest && cropLatest.mean != null && (
+                    <div className="mt-5 flex flex-wrap items-end gap-x-12 gap-y-4">
+                      <div>
+                        <div className="num text-4xl leading-none text-ink" style={{ fontWeight: 340 }}>{cropLatest.mean.toFixed(4)}</div>
+                        <div className="mt-1.5 text-sm text-ink-3">{t('agri.crop.latest', 'Latest crop condition')} · {fmtDate(cropLatest.date, locale)}</div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Crop simulation (AquaCrop — Simulated, experimental, uncalibrated) */}
-              {simStatus && (
-                <div className="mb-3 pt-2 border-t border-[var(--border)]">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="text-[10px] text-[var(--text-disabled)] uppercase">{t('agriculture.cropSimulation', 'Crop simulation (AquaCrop)')}</div>
-                    <Pill tone={simStatus.status === 'configured_uncalibrated' ? 'cyan' : simStatus.status === 'experimental' ? 'emerald' : 'slate'}>{simStatus.status}</Pill>
-                  </div>
-                  {(simStatus.checks || []).filter((c: any) => !c.ok).length > 0 && (
-                    <div className="text-[10px] text-amber-500 mb-1">
-                      {t('agriculture.simMissingInputs', 'Missing inputs: {(names)}').replace('{(names)}', (simStatus.checks || []).filter((c: any) => !c.ok).map((c: any) => c.name).join(', '))}
+                      <Facts className="min-w-[240px] flex-1" items={[
+                        [t('agriculture.medianNDVI', 'Median'), <span key="m" className="num">{cropLatest.median?.toFixed(4) ?? '—'}</span>],
+                        [t('agri.crop.validCoverage', 'Valid coverage'), cropLatest.coverage != null ? `${cropLatest.coverage.toFixed(1)}%` : '—'],
+                        [t('agri.crop.resolution', 'Resolution'), `${cropLatest.resolution ?? '—'} m`],
+                      ]} />
                     </div>
                   )}
-                  <button onClick={runCropSim} disabled={simBusy || simStatus.status !== 'configured_uncalibrated'} className="text-[10px] px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--text-tertiary)] hover:border-[var(--emerald)] disabled:opacity-50">
-                    {simBusy ? t('agriculture.running', 'Running…') : t('agriculture.runSimulation', 'Run simulation')}
-                  </button>
-                  {simResult && (
-                    <div className="text-xs text-[var(--text-secondary)] mt-1.5">
-                      {simResult.runId ? <>{t('agriculture.simRun', 'Run')} {simResult.runId} · {simResult.status} · </> : null}
-                      {simResult.outputs?.finalStats?.[0]
-                        ? <>{t('agriculture.simDryYield', 'Simulated dry yield')}: {simResult.outputs.finalStats[0].dry_yield_t_ha} t/ha <span className="text-[var(--text-disabled)]">(Simulated, uncalibrated — not a forecast)</span></>
-                        : <span className="text-[var(--text-tertiary)]">{simResult.outputs?.error || simResult.outputs?.reason || t('agriculture.simNoResult', 'No simulated harvest recorded for this run.')}</span>}
-                    </div>
-                  )}
-                </div>
-              )}
 
-              {/* Main concerns */}
-              {(apiAssessment.findings || []).filter((f: any) => f.severity === 'critical' || f.severity === 'warning' || f.severity === 'monitor').length > 0 && (
-                <div className="mb-3">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('fdc.concerns', 'Main concerns')}</div>
-                  <div className="space-y-1.5">
-                    {(apiAssessment.findings || []).filter((f: any) => ['critical', 'warning', 'monitor'].includes(f.severity)).slice(0, 5).map((f: any, i: number) => (
-                      <div key={i} className="flex items-start gap-2 text-xs">
-                        <span className="mt-0.5"><Pill tone={SEVERITY_TONE[f.severity] || 'slate'}>{t(`agri.severity.${f.severity}`, f.severity)}</Pill></span>
-                        <span className="text-[var(--text-secondary)]">{findingTitle(f, t)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {(apiAssessment.findings || []).filter((f: any) => ['critical', 'warning', 'monitor'].includes(f.severity)).length === 0 && (
-                <div className="text-xs text-[var(--text-tertiary)] mb-3">{t('fdc.noConcerns', 'No concerning indicators detected from available evidence.')}</div>
-              )}
-
-              {/* Priority recommendations */}
-              {(apiAssessment.recommendations || []).length > 0 && (
-                <div className="mb-3">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('fdc.recommendations', 'Priority recommendations')}</div>
-                  <div className="space-y-2">
-                    {(apiAssessment.recommendations || []).map((rec: any, i: number) => {
-                      const key = `${selectedField.id}:${rec.metric}`;
-                      const state = actionStates[key] || '';
-                      return (
-                        <div key={i} className="border border-[var(--border)] rounded-[var(--radius-sm)] p-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="text-xs font-medium text-[var(--text-secondary)]">{recAction(rec, t)}</div>
-                            <Pill tone={rec.urgency === 'immediate' ? 'rose' : rec.urgency === 'within_24h' ? 'amber' : rec.urgency === 'within_3d' ? 'cyan' : 'slate'}>
-                              {t(`agri.urgency.${rec.urgency}`, rec.urgency)}
-                            </Pill>
-                          </div>
-                          <div className="text-[10px] text-[var(--text-tertiary)] mt-1">{t('fdc.whatToCheck', 'What to check')}: {recVerify(rec, t)}</div>
-                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                            {['planned', 'inProgress', 'completed', 'dismissed'].map(s => (
-                              <button key={s} onClick={() => {
-                                const newState = state === s ? '' : s;
-                                setActionStates(prev => {
-                                  const next = { ...prev, [key]: newState };
-                                  try { localStorage.setItem('fdc_actions', JSON.stringify(next)); } catch {}
-                                  return next;
-                                });
-                              }}
-                                className={`text-[10px] px-2 py-0.5 rounded-full border ${state === s ? 'bg-[var(--emerald)] text-white border-[var(--emerald)]' : 'border-[var(--border)] text-[var(--text-tertiary)]'}`}>
-                                {t(`fdc.action.${s}`, s)}
-                              </button>
-                            ))}
-                          </div>
+                  {cropTimeline.length >= 2 && (
+                    <div className="mt-8">
+                      <div className="mb-2 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agri.crop.timeline', 'NDVI growth timeline')}</div>
+                      <Panel flush>
+                        <div className="p-3" dir="ltr" style={{ height: 220 }}>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={cropTimeline.map(p => ({ name: p.date ? new Date(p.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { month: 'short', year: '2-digit' }) : '—', mean: p.mean }))} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} />
+                              <YAxis domain={[-1, 1]} tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} width={28} />
+                              <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
+                              <Legend wrapperStyle={{ fontSize: 11 }} />
+                              <Line type="monotone" dataKey="mean" name={t('agriculture.meanNDVI', 'Mean NDVI')} stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                            </LineChart>
+                          </ResponsiveContainer>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {(apiAssessment.recommendations || []).length === 0 && (
-                <div className="text-xs text-[var(--text-tertiary)] mb-3">{t('fdc.noRecommendations', 'No immediate action is supported by the available evidence. Continue routine monitoring.')}</div>
-              )}
-
-              {/* Missing information */}
-              {(apiAssessment.dataQuality?.missing?.length > 0) && (
-                <div className="mb-3 pt-2 border-t border-[var(--border)]">
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('fdc.missingInfo', 'Missing information')}</div>
-                  <div className="text-[11px] text-[var(--text-tertiary)]">{(apiAssessment.dataQuality?.missing || []).join(' · ')}</div>
-                </div>
-              )}
-
-              <div className="text-[10px] text-[var(--text-disabled)]">{t('agri.report.thresholdsNote', 'Thresholds are general agronomic reference ranges and require expert validation.')}</div>
-            </div>
-          )}
-
-          {/* Priority actions */}
-          {assessment && (assessment.recommendations || []).length > 0 && (
-            <div className="mb-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-              <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-2">{t('agri.actions.title', 'Priority actions')}</div>
-              <div className="space-y-2">
-                {(assessment.recommendations || []).map((rec: any, i: number) => {
-                  const key = `${selectedField.id}:${rec.metric}`;
-                  const state = actionStates[key] || '';
-                  return (
-                    <div key={i} className="border border-[var(--border)] rounded-[var(--radius-sm)] p-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="text-xs font-medium text-[var(--text-secondary)]">{t(`agri.rec.${rec.metric}.action`, rec.metric)}</div>
-                        <Pill tone={rec.urgency === 'immediate' ? 'rose' : rec.urgency === 'within_24h' ? 'amber' : rec.urgency === 'within_3d' ? 'cyan' : 'slate'}>
-                          {t(`agri.urgency.${rec.urgency}`, rec.urgency)}
-                        </Pill>
-                      </div>
-                      <div className="text-[10px] text-[var(--text-tertiary)] mt-1">{t('agri.actions.verify', 'Verify')}: {t(`agri.rec.${rec.metric}.verify`, '')}</div>
-                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                        {['planned', 'in_progress', 'completed', 'dismissed'].map(s => (
-                          <button key={s} onClick={() => setActionStates(prev => ({ ...prev, [key]: state === s ? '' : s }))}
-                            className={`text-[10px] px-2 py-0.5 rounded-full border ${state === s ? 'bg-[var(--emerald)] text-white border-[var(--emerald)]' : 'border-[var(--border)] text-[var(--text-tertiary)]'}`}>
-                            {t(`agri.actions.status.${s}`, s)}
+                      </Panel>
+                      <div className="mt-1 text-[10px] text-ink-3">{cropTimeline.length} {t('agri.crop.observations', 'observations')} · {t('agri.crop.acquisitionDate', 'Acquisition date')}</div>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {cropTimeline.map((o, i) => (
+                          <button key={o.id} onClick={() => setSelectedCropObs(selectedCropObs === i ? null : i)}
+                            className={`rounded px-2 py-1 text-[9px] transition-all ${selectedCropObs === i ? 'bg-wash ring-1 ring-accent-text' : 'bg-deep hover:bg-hover'}`}>
+                            {o.date ? fmtDate(o.date, locale) : '—'}: {o.mean != null ? o.mean.toFixed(3) : 'n/a'}
                           </button>
                         ))}
                       </div>
+                      {selectedCropObs !== null && cropTimeline[selectedCropObs] && (
+                        <div className="mt-2 rounded-[6px] bg-deep p-2 text-[10px]">
+                          <div className="text-ink-3">{cropTimeline[selectedCropObs].date ? fmtDate(cropTimeline[selectedCropObs].date, locale) : '—'}</div>
+                          <div>{t('agriculture.meanNDVI', 'Mean NDVI')}: {cropTimeline[selectedCropObs].mean != null ? cropTimeline[selectedCropObs].mean.toFixed(3) : 'n/a'} · {t('agriculture.medianNDVI', 'Median')}: {cropTimeline[selectedCropObs].median?.toFixed(3) ?? '—'} · {t('agri.soil.coverage', 'Coverage')}: {cropTimeline[selectedCropObs].coverage != null ? cropTimeline[selectedCropObs].coverage.toFixed(1) : '—'}%{' '}<QualityBadge pct={cropTimeline[selectedCropObs].coverage != null ? Number(cropTimeline[selectedCropObs].coverage) : null} /></div>
+                          <div className="text-ink-3">{t('agriculture.product', 'Product')}: {cropTimeline[selectedCropObs].id} · {cropTimeline[selectedCropObs].resolution ?? '—'} m · <a className="underline" href={`#/atlas?field=${encodeURIComponent(selectedField.id)}`}>{t('agriculture.viewRasterAtlas', 'View raster in Atlas')}</a></div>
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                  )}
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.areaHa', 'Area (ha)')}</div><div className="font-semibold text-sm">{selectedField.area_hectares ? Number(selectedField.area_hectares).toFixed(2) + ' ha' : '—'}</div></div>
-            <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.variety', 'Variety')}</div><div className="font-semibold text-sm">{selectedField.crop_variety || '—'}</div></div>
-            <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.plantingDate', 'Planting Date')}</div><div className="font-semibold text-sm">{selectedField.planting_date ? fmtDate(selectedField.planting_date, locale) : '—'}</div></div>
-            <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.expectedHarvest', 'Expected Harvest')}</div><div className="font-semibold text-sm">{selectedField.expected_harvest_date ? fmtDate(selectedField.expected_harvest_date, locale) : '—'}</div></div>
-          </div>
-
-          {/* Weather */}
-          <div className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-sm font-medium mb-3 flex-wrap">
-              <Thermometer size={16} className="text-[var(--cyan)]" /> {t('agriculture.weather', 'Weather')}
-              {weatherFieldId === selectedField.id && !weatherLoading && !weatherError && weather && <span className="text-[10px] text-[var(--text-disabled)] ms-auto">{t('agriculture.modelData', 'Open-Meteo · model data')}</span>}
-            </div>
-            {weatherLoading && <div className="text-xs text-[var(--text-tertiary)]">{t('agriculture.weatherLoading', 'Loading weather...')}</div>}
-            {!weatherLoading && weatherError && <div className="text-xs text-amber-400">{weatherError}</div>}
-            {!weatherLoading && !weatherError && weather && weatherFieldId === selectedField.id && (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1 flex items-center gap-1"><Thermometer size={11} /> {t('agriculture.temperature', 'Temperature')}</div><div className="font-semibold text-sm" dir="ltr">{weather.current?.temperature_2m?.toFixed(1) ?? '—'} °C</div><div className="text-[10px] text-[var(--text-tertiary)]">{weatherCodeLabel(weather.current?.weather_code, locale)}</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1 flex items-center gap-1"><Droplets size={11} /> {t('agriculture.humidity', 'Humidity')}</div><div className="font-semibold text-sm" dir="ltr">{weather.current?.relative_humidity_2m?.toFixed(0) ?? '—'} %</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1 flex items-center gap-1"><Wind size={11} /> {t('agriculture.wind', 'Wind')}</div><div className="font-semibold text-sm" dir="ltr">{weather.current?.wind_speed_10m?.toFixed(1) ?? '—'} km/h</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1 flex items-center gap-1"><CloudRain size={11} /> {t('agriculture.precipitation', 'Precipitation')}</div><div className="font-semibold text-sm" dir="ltr">{weather.current?.precipitation?.toFixed(1) ?? '—'} mm</div></div>
-                </div>
-                {forecastData.length > 0 && (
-                  <div>
-                    <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agriculture.forecast7', '7-day forecast')}</div>
-                    <div dir="ltr" style={{ height: 160 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={forecastData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                          <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} />
-                          <YAxis tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} width={28} />
-                          <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
-                          <Legend wrapperStyle={{ fontSize: 11 }} />
-                          <Line type="monotone" dataKey="max" name={t('agriculture.temperature', 'Temperature') + ' ↑'} stroke="#f59e0b" strokeWidth={2} dot={false} />
-                          <Line type="monotone" dataKey="min" name={t('agriculture.temperature', 'Temperature') + ' ↓'} stroke="#38bdf8" strokeWidth={2} dot={false} />
-                        </LineChart>
-                      </ResponsiveContainer>
+                  {cropDelta != null && cropPrev && (
+                    <div className="mt-6 border-t border-line pt-3">
+                      <div className="mb-1 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agri.crop.change', 'Vegetation change detection')}</div>
+                      <div className="text-sm text-ink-2">
+                        {t('agri.crop.previous', 'Previous observation')}: <span dir="ltr">{cropPrev.mean?.toFixed(4)}</span> ({fmtDate(cropPrev.date, locale)}) → {t('agri.crop.latestObs', 'Latest observation')}: <span dir="ltr">{cropLatest?.mean?.toFixed(4)}</span> ({fmtDate(cropLatest?.date, locale)})
+                      </div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="text-[10px] uppercase text-ink-3">{t('agri.crop.delta', 'Change')}:</span>
+                        <Tag>{cropDelta > 0.05 ? t('agri.crop.increase', 'Increase') : cropDelta < -0.05 ? t('agri.crop.decrease', 'Decrease') : t('agri.crop.stable', 'Relatively stable')}</Tag>
+                        <span dir="ltr" className="num text-sm text-ink">{cropDelta >= 0 ? '+' : ''}{cropDelta.toFixed(4)}</span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-ink-3">{t('agri.crop.provisional', 'Change thresholds are provisional and configurable.')} {t('agriculture.report.temporalNote', 'A measured difference does not by itself establish an agricultural cause.')}</div>
                     </div>
+                  )}
+
+                  <div className="mt-6 border-t border-line pt-3">
+                    <div className="mb-1 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agri.crop.baseline', 'Historical baseline')}</div>
+                    {cropBaseline != null ? (
+                      <div className="text-sm text-ink-2">
+                        {t('agri.crop.baselineValue', 'Baseline median')}: <span dir="ltr" className="num text-ink">{cropBaseline.toFixed(4)}</span>
+                        <div className="mt-0.5 text-[10px] text-ink-3">{t('agri.crop.baselineMethod', 'Baseline = median of previous compatible observations')}</div>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-ink-3">{t('agri.crop.insufficientHistory', 'Insufficient historical observations for baseline comparison.')}</div>
+                    )}
                   </div>
-                )}
-                {weather.hourly?.soil_temperature_0cm?.[0] !== undefined && (
-                  <div className="flex flex-wrap gap-4 text-xs text-[var(--text-secondary)] border-t border-[var(--border)] pt-2">
-                    <span className="text-[10px] text-[var(--text-disabled)] uppercase">{t('agriculture.soilModel', 'Soil (model-estimated)')}:</span>
-                    <span dir="ltr">{t('agriculture.soilTemp', 'Temp')} {weather.hourly.soil_temperature_0cm[0]?.toFixed(1)} °C</span>
-                    <span dir="ltr">{t('agriculture.soilMoisture', 'Moisture')} {weather.hourly.soil_moisture_0_to_1cm[0]?.toFixed(3)} m³/m³</span>
+
+                  {cropHealthFindings.length > 0 && (
+                    <div className="mt-6 border-t border-line pt-3">
+                      <div className="mb-1.5 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agri.cropHealth.findings', 'Findings')}</div>
+                      <ul>
+                        {cropHealthFindings.map((f: any, i: number) => (
+                          <li key={i} className={`flex items-start gap-2 border-b border-line py-2 text-sm last:border-0 ${f.severity === 'warning' ? 'text-[var(--ds-amber)]' : 'text-ink-2'}`}>
+                            {f.severity === 'warning' ? <AlertTriangle size={13} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[var(--ds-mineral)]" />}
+                            <span>{f.detail}{f.limitation && <span className="mt-0.5 block text-[10px] text-ink-3">{f.limitation}</span>}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {cropHealthDisclaimer && <div className="mt-1 text-[10px] leading-relaxed text-ink-3">{cropHealthDisclaimer}</div>}
+                    </div>
+                  )}
+
+                  <div className="mt-6 border-t border-line">
+                    <Disclosure title={t('agri.crop.whatNdvi', 'What NDVI can and cannot tell you')}>
+                      <NdviExplainer />
+                    </Disclosure>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
+                </Section>
 
-          {/* Field Intelligence Report — authoritative backend assessment */}
-          <div ref={reportSectionRef} className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-sm font-medium mb-1 flex-wrap">
-              <Sparkles size={16} className="text-[var(--emerald)]" /> {t('agriculture.report.title', 'Field Intelligence Report')}
-              {apiAssessment && <span className="ms-auto"><Pill tone={statusTone[apiAssessment.status] || 'slate'}>{t(`agriculture.status.${apiAssessment.status}`, apiAssessment.status)}</Pill></span>}
-            </div>
+                <Section
+                  title={t('agriculture.storedProducts', 'Stored NDVI Products')}
+                  desc={t('agriculture.storedProductsDesc', 'Processed Sentinel-2 products stored for this field, with their raster statistics.')}
+                  actions={statsLoading ? <Tag>{t('agriculture.productsLoading', 'Loading...')}</Tag> : undefined}
+                  className="mt-12"
+                >
+                  {productsLoading && <div className="text-sm text-ink-3">{t('agriculture.productsLoading', 'Loading products...')}</div>}
+                  {!productsLoading && productsError && <Callout tone="bad">{productsError}</Callout>}
+                  {!productsLoading && !productsError && products.length === 0 && (
+                    <div className="space-y-1 text-sm text-ink-3">
+                      <div className="font-medium text-ink-2">{t('agri.vegetation.unavailable', 'Satellite vegetation analysis unavailable')}</div>
+                      <div>{t('agri.vegetation.unavailableDetail', 'No processed satellite vegetation product exists for this field yet.')}</div>
+                      <div className="text-ink-3">{t('agri.vegetation.action', 'Process satellite imagery')}: {t('agri.vegetation.actionDetail', 'Processing Sentinel-2 imagery produces an NDVI baseline and statistics for this field.')}</div>
+                    </div>
+                  )}
+                  {!productsLoading && products.length > 0 && (
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Select
+                        stacked
+                        label={t('agriculture.product', 'Product')}
+                        className="min-w-[240px] flex-1"
+                        value={selectedProductId || ''}
+                        onChange={(v) => { setSelectedProductId(v); setNdvi(null); }}
+                        options={[
+                          { value: '', label: t('agriculture.selectProduct', 'Select product...') },
+                          ...products.map(p => ({ value: p.id, label: `${p.id} (${p.observedAt ? fmtDate(p.observedAt, locale) : '—'})` })),
+                        ]}
+                      />
+                      <Button variant="primary" onClick={() => selectedProductId && loadNDVI(selectedProductId)} disabled={ndviLoading || !selectedProductId}>
+                        {ndviLoading ? t('agriculture.loadingNDVI', 'Loading...') : t('agriculture.loadNDVI', 'Load NDVI')}
+                      </Button>
+                    </div>
+                  )}
+                  {ndviError && <Callout tone="bad" className="mt-2">{ndviError}</Callout>}
+                  {ndvi && (
+                    <div className="mt-4">
+                      <Metrics items={[
+                        [t('agriculture.meanNDVI', 'Mean NDVI'), ndvi.stats?.mean?.toFixed(4) ?? '—'],
+                        [t('agriculture.minMax', 'Min / Max'), `${ndvi.stats?.min?.toFixed(3) ?? '—'} / ${ndvi.stats?.max?.toFixed(3) ?? '—'}`],
+                        [t('agriculture.validPixels', 'Valid Pixels'), ndvi.stats?.valid_pixels?.toLocaleString() ?? '—'],
+                        [t('agriculture.resolution', 'Resolution'), `${ndvi.width} × ${ndvi.height}`],
+                      ]} />
+                      {ndvi.png_base64 && <img src={`data:image/png;base64,${ndvi.png_base64}`} alt="NDVI Raster" className="mt-4 w-full rounded-lg border border-line" style={{ maxHeight: '400px', objectFit: 'contain' }} />}
+                    </div>
+                  )}
+                </Section>
 
-            {apiAssessmentLoading && <div className="text-xs text-[var(--text-tertiary)] py-3">{t('agriculture.assistant.thinking', 'Analyzing field data...')}</div>}
-            {!apiAssessmentLoading && apiAssessmentError && (
-              <div className="text-xs text-amber-400 py-2">
-                {apiAssessmentError === 'pending'
-                  ? t('agriculture.assistant.pending', 'No published assessment yet. Satellite processing and assessment generation run automatically in the background; this section updates when a new version is published.')
-                  : t('agriculture.assistant.failed', 'The request failed. Please try again.')}
-              </div>
-            )}
-
-            {apiAssessment && (
-              <>
-                <div className="text-[10px] text-[var(--text-disabled)] mb-3 flex items-center gap-1"><Clock size={11} /> {t('agriculture.report.generated', 'Generated')}: {fmtDate(apiAssessment.generatedAt, locale)}</div>
-
-                {apiAssessment.sourceStatus && (
-                  <div className="flex flex-wrap gap-1.5 mb-3">
-                    {Object.entries(apiAssessment.sourceStatus).map(([k, v]) => (
-                      <span key={k} className="flex items-center gap-1 text-[10px] text-[var(--text-tertiary)] border border-[var(--border)] rounded-full px-2 py-0.5">
-                        {k}: <span className={`font-medium ${v === 'available' ? 'text-[var(--emerald)]' : v === 'partial' || v === 'historical' ? 'text-amber-500' : 'text-[var(--text-disabled)]'}`}>{t(`agri.sourceStatus.${v}`, v)}</span>
-                      </span>
-                    ))}
+                <Section
+                  title={t('agriculture.satellite', 'Satellite & Vegetation')}
+                  desc={t('agriculture.satelliteDesc', 'Search the satellite archive for acquisitions over this field')}
+                  className="mt-12"
+                >
+                  <div className="flex flex-wrap items-end gap-2">
+                    <TextField label={t('agriculture.startDate', 'Start date')} type="date" lang={locale} className="w-[150px]" value={satDateRange.start} onChange={e => setSatDateRange({ ...satDateRange, start: e.target.value })} />
+                    <TextField label={t('agriculture.endDate', 'End date')} type="date" lang={locale} className="w-[150px]" value={satDateRange.end} onChange={e => setSatDateRange({ ...satDateRange, end: e.target.value })} />
+                    <TextField label={t('agriculture.maxCloud', 'Max cloud %')} type="number" className="w-[130px]" value={satDateRange.maxCloud} onChange={e => setSatDateRange({ ...satDateRange, maxCloud: e.target.value })} />
+                    <Button variant="primary" onClick={searchSatellite} disabled={satLoading}>{satLoading ? t('agriculture.searching', 'Searching...') : t('agriculture.search', 'Search')}</Button>
                   </div>
-                )}
-
-                <div className="text-xs text-[var(--text-secondary)] mb-3 leading-relaxed">{apiAssessment.summary}</div>
-
-                {/* Findings */}
-                {(apiAssessment.findings || []).length > 0 && (
-                  <div className="mb-3">
-                    <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agriculture.report.keyObservations', 'Key observations')}</div>
-                    <div className="space-y-2">
-                      {(apiAssessment.findings || []).map((f, i) => (
-                        <details key={`${f.metric}-${i}`} className="border border-[var(--border)] rounded-[var(--radius-sm)] p-2">
-                          <summary className="text-xs font-medium cursor-pointer flex items-center gap-2">
-                            <Leaf size={12} className="text-[var(--emerald)]" />
-                            <span className="flex-1">{findingTitle(f, t)}</span>
-                            <FreshnessPill label={f.freshness} t={t} />
-                          </summary>
-                          <div className="mt-2 space-y-1.5 text-[11px] text-[var(--text-secondary)] ps-4">
-                            <div>{findingDetail(f, t, cropLabel(selectedField.crop_type, locale))}</div>
-                            {(f.evidence || []).length > 0 && <div><span className="text-[var(--text-disabled)]">{t('agriculture.report.evidence', 'Evidence')}:</span> {f.evidence.map(e => `${e.label}: ${e.value} (${e.source}${e.time ? ', ' + e.time : ''})`).join(' · ')}</div>}
-                            <div><span className="text-[var(--text-disabled)]">{t('agriculture.report.confidence', 'Confidence')}:</span> {t(`agriculture.report.${f.confidence}`, f.confidence)}</div>
-                            <div><span className="text-[var(--text-disabled)]">{t('agriculture.report.limitation', 'Limitation')}:</span> {f.limitation}</div>
-                            <div><span className="text-[var(--text-disabled)]">{t('agriculture.report.nextStep', 'Next step')}:</span> {f.nextStep}</div>
+                  {satError && <Callout tone="warn" className="mt-3">{satError}</Callout>}
+                  {satResults.length === 0 && !satLoading && !satError && <p className="mt-3 text-sm text-ink-3">{t('agriculture.noSearchYet', 'No search performed yet.')}</p>}
+                  {satResults.length > 0 && (
+                    <div className="mt-3 max-h-[300px] overflow-y-auto border-t border-line">
+                      <div className="py-2 text-xs text-ink-3">{satResults.length} {t('agriculture.acquisitionsFound', 'acquisitions found')}</div>
+                      {satResults.map((acq: any, i: number) => (
+                        <div key={i} className="flex items-center justify-between gap-3 border-b border-line py-2">
+                          <div className="min-w-0">
+                            <div className="truncate text-sm text-ink" dir="ltr">{acq.productId?.substring(0, 40)}...</div>
+                            <div className="text-[10px] text-ink-3">{new Date(acq.acquisitionDate).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB')} · <span dir="ltr">{acq.cloudCover?.toFixed(1)}%</span></div>
                           </div>
-                        </details>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* NDVI temporal chart (presentation of real products) */}
-                {ndviTrendData.length >= 2 && (
-                  <div className="mb-3">
-                    <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agriculture.report.temporalTitle', 'Satellite observations over time')}</div>
-                    <div dir="ltr" style={{ height: 180 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={ndviTrendData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                          <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} />
-                          <YAxis domain={[-1, 1]} tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} width={28} />
-                          <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
-                          <Legend wrapperStyle={{ fontSize: 11 }} />
-                          <Line type="monotone" dataKey="mean" name={t('agriculture.meanNDVI', 'Mean NDVI')} stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-                )}
-
-                {/* Recommendations */}
-                {(apiAssessment.recommendations || []).length > 0 && (
-                  <div>
-                    <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agriculture.report.investigations', 'Recommended investigations')}</div>
-                    <div className="space-y-1.5">
-                      {(apiAssessment.recommendations || []).map((rec, i) => (
-                        <div key={i} className="text-[11px] text-[var(--text-secondary)] border border-[var(--border)] rounded-[var(--radius-sm)] p-2">
-                          <div>{recAction(rec, t)}</div>
-                          <div className="text-[10px] text-[var(--text-disabled)] mt-0.5">{t('agri.actions.verify', 'Verify')}: {recVerify(rec, t)}</div>
+                          <Tag tone={acq.cloudCover < 10 ? 'mineral' : acq.cloudCover < 30 ? 'amber' : 'alert'}>
+                            {acq.cloudCover < 10 ? t('agriculture.clear', 'clear') : acq.cloudCover < 30 ? t('agriculture.partial', 'partial') : t('agriculture.cloudy', 'cloudy')}
+                          </Tag>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
-
-                <details className="mt-3 text-[10px] text-[var(--text-disabled)]">
-                  <summary className="cursor-pointer">{t('agriculture.report.methodology', 'Methodology & thresholds')}</summary>
-                  <div className="mt-1 ps-3 space-y-0.5">
-                    <div>{apiAssessment.methodology.thresholdsSource}</div>
-                    <div>{t('agri.overview.completeness', 'Data completeness')}: {apiAssessment.completeness}%</div>
-                    {(apiAssessment.dataQuality?.missing || []).length > 0 && <div>{t('agri.report.limitationTitle', 'Data limitations')}: {(apiAssessment.dataQuality?.missing || []).join(', ')}</div>}
-                  </div>
-                </details>
-              </>
-            )}
-          </div>
-
-          {/* Crop Health & Growth */}
-          <div id="ws-vegetation" className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-sm font-medium mb-1">
-              <Leaf size={16} className="text-[var(--emerald)]" /> {t('agri.crop.title', 'Crop Health & Growth')}
-            </div>
-            <div className="text-[10px] text-[var(--text-disabled)] mb-3">{t('agri.crop.satelliteDerived', 'Satellite-derived NDVI observation')} · {t('agri.crop.notHealth', 'An absolute NDVI value is not a direct measurement of crop health.')}
-              <NdviExplainer />
-            </div>
-
-            {products.length === 0 && (
-              <div className="text-xs text-[var(--text-tertiary)] py-2">{t('agri.crop.noProducts', 'No satellite vegetation observations for this field yet.')}</div>
-            )}
-
-            {products.length === 1 && (
-              <div className="text-xs text-amber-500 py-2">{t('agri.crop.singleProduct', 'Only one observation available; more acquisitions are needed for trend analysis.')}</div>
-            )}
-
-            {/* Latest condition */}
-            {cropLatest && cropLatest.mean != null && (
-              <div className="mb-3">
-                <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agri.crop.latest', 'Latest crop condition')}</div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agri.crop.latestObs', 'Latest observation')}</div><div className="font-semibold text-sm" dir="ltr">{cropLatest.mean.toFixed(4)}</div><div className="text-[10px] text-[var(--text-tertiary)]">{fmtDate(cropLatest.date, locale)}</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.medianNDVI', 'Median')}</div><div className="font-semibold text-sm" dir="ltr">{cropLatest.median?.toFixed(4) ?? '—'}</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agri.crop.validCoverage', 'Valid coverage')}</div><div className="font-semibold text-sm" dir="ltr">{cropLatest.coverage != null ? cropLatest.coverage.toFixed(1) + '%' : '—'}</div><div style={{ marginTop: 2 }}><QualityBadge pct={cropLatest.coverage != null ? Number(cropLatest.coverage) : null} /></div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agri.crop.resolution', 'Resolution')}</div><div className="font-semibold text-sm" dir="ltr">{cropLatest.resolution ?? '—'} m</div></div>
-                </div>
+                  )}
+                </Section>
               </div>
             )}
 
-            {/* Timeline chart */}
-            {cropTimeline.length >= 2 && (
-              <div className="mb-3">
-                <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agri.crop.timeline', 'NDVI growth timeline')}</div>
-                <div dir="ltr" style={{ height: 200 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={cropTimeline.map(p => ({ name: p.date ? new Date(p.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { month: 'short', year: '2-digit' }) : '—', mean: p.mean }))} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} />
-                      <YAxis domain={[-1, 1]} tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} width={28} />
-                      <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                      <Line type="monotone" dataKey="mean" name={t('agriculture.meanNDVI', 'Mean NDVI')} stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
+            {tab === 'soil' && (
+              <div id="ws-soil" className="max-w-[900px]">
+                <Section
+                  title={t('agri.soil.title', 'Soil Intelligence')}
+                  desc={t('agri.soil.subtitle', 'Mapped predictive soil properties (ISRIC SoilGrids). These are spatial model estimates, not laboratory samples from this field.')}
+                  actions={<Tag>{t('agri.soil.source', 'SoilGrids · 250 m')}</Tag>}
+                >
+                  <SoilSection field={selectedField} />
+                </Section>
+              </div>
+            )}
+
+            {tab === 'water' && (
+              <div id="ws-water" className="max-w-[900px]">
+                <Section
+                  title={t('agri.wapor.title', 'Water & productivity (FAO WaPOR)')}
+                  desc={t('agri.wapor.subtitle', 'Remote-sensing water and productivity products — model estimates, not direct field measurements.')}
+                  actions={<Tag tone="accent">FAO</Tag>}
+                >
+                  <WaporSection field={selectedField} />
+                </Section>
+                <Section title={t('agri.cross.title', 'Cross-source analysis')} className="mt-12">
+                  <CrossSourceSection field={selectedField} assessment={assessment} />
+                </Section>
+              </div>
+            )}
+
+            {tab === 'weather' && (
+              <div className="max-w-[900px]">
+                <Section
+                  title={t('agriculture.weather', 'Weather')}
+                  desc={t('agriculture.weatherDesc', 'Current conditions and the seven-day forecast at the field centre')}
+                  actions={weatherFieldId === selectedField.id && !weatherLoading && !weatherError && weather ? <Tag>{t('agriculture.modelData', 'Open-Meteo · model data')}</Tag> : undefined}
+                >
+                  {weatherLoading && <div className="text-sm text-ink-3">{t('agriculture.weatherLoading', 'Loading weather...')}</div>}
+                  {!weatherLoading && weatherError && <Callout tone="warn">{weatherError}</Callout>}
+                  {!weatherLoading && !weatherError && weather && weatherFieldId === selectedField.id && (
+                    <div>
+                      <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+                        <div>
+                          <div className="num text-5xl leading-none text-ink" style={{ fontWeight: 320 }}>
+                            {weather.current?.temperature_2m?.toFixed(1) ?? '—'}<span className="text-lg text-ink-3"> °C</span>
+                          </div>
+                          <div className="mt-2 text-sm text-ink-2">{weatherCodeLabel(weather.current?.weather_code, locale)}</div>
+                        </div>
+                        <Metrics className="min-w-[280px] flex-1" items={[
+                          [<span key="h" className="inline-flex items-center gap-1"><Droplets size={11} />{t('agriculture.humidity', 'Humidity')}</span>, `${weather.current?.relative_humidity_2m?.toFixed(0) ?? '—'} %`],
+                          [<span key="w" className="inline-flex items-center gap-1"><Wind size={11} />{t('agriculture.wind', 'Wind')}</span>, `${weather.current?.wind_speed_10m?.toFixed(1) ?? '—'} km/h`],
+                          [<span key="p" className="inline-flex items-center gap-1"><CloudRain size={11} />{t('agriculture.precipitation', 'Precipitation')}</span>, `${weather.current?.precipitation?.toFixed(1) ?? '—'} mm`],
+                          [<span key="t" className="inline-flex items-center gap-1"><Thermometer size={11} />{t('agriculture.apparent', 'Feels like')}</span>, `${weather.current?.apparent_temperature?.toFixed(1) ?? '—'} °C`],
+                        ]} />
+                      </div>
+                      {forecastData.length > 0 && (
+                        <div className="mt-8">
+                          <div className="mb-2 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agriculture.forecast7', '7-day forecast')}</div>
+                          <Panel flush>
+                            <div className="p-3" dir="ltr" style={{ height: 200 }}>
+                              <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={forecastData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} />
+                                  <YAxis tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} width={28} />
+                                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
+                                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                                  <Line type="monotone" dataKey="max" name={t('agriculture.temperature', 'Temperature') + ' ↑'} stroke="#f59e0b" strokeWidth={2} dot={false} />
+                                  <Line type="monotone" dataKey="min" name={t('agriculture.temperature', 'Temperature') + ' ↓'} stroke="#38bdf8" strokeWidth={2} dot={false} />
+                                </LineChart>
+                              </ResponsiveContainer>
+                            </div>
+                          </Panel>
+                        </div>
+                      )}
+                      {weather.hourly?.soil_temperature_0cm?.[0] !== undefined && (
+                        <div className="mt-8 border-t border-line pt-3">
+                          <div className="mb-1 text-[10px] uppercase tracking-[0.14em] text-ink-3">{t('agriculture.soilModel', 'Soil (model-estimated)')}</div>
+                          <Facts items={[
+                            [t('agriculture.soilTemp', 'Temp'), <span key="t" className="num" dir="ltr">{weather.hourly.soil_temperature_0cm[0]?.toFixed(1)} °C</span>],
+                            [t('agriculture.soilMoisture', 'Moisture'), <span key="m" className="num" dir="ltr">{weather.hourly.soil_moisture_0_to_1cm[0]?.toFixed(3)} m³/m³</span>],
+                          ]} />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </Section>
+              </div>
+            )}
+
+            {tab === 'sensors' && (
+              <div className="max-w-[900px]">
+                <Section
+                  title={<span className="inline-flex items-center gap-2"><Cpu size={16} /> {t('agri.fieldSensors.title', 'Field Sensor Network')}</span>}
+                  desc={t('agri.fieldSensors.subtitle', 'Physical IoT sensor devices assigned to this field. Readings are genuine device measurements.')}
+                  actions={<Tag>{t('agri.fieldSensors.badge', 'IOT DEVICES')}</Tag>}
+                >
+                  <FieldSensorsSection field={selectedField} />
+                </Section>
+              </div>
+            )}
+
+            {tab === 'history' && (
+              <div id="ws-history" className="max-w-[900px]">
+                <Section title={t('agriculture.history', 'History')} desc={t('agriculture.historyDesc', 'Recorded events for this field, newest first')}>
+                  {(() => {
+                    const events: { date: string; kind: string; detail: string; badge?: number | null }[] = [];
+                    for (const p of cropTimeline) {
+                      if (!p.date) continue;
+                      events.push({ date: String(p.date), kind: 'NDVI observation', detail: p.mean != null ? `mean ${p.mean.toFixed(3)} · coverage ${p.coverage != null ? p.coverage.toFixed(1) + '%' : 'n/a'}` : 'no valid mean', badge: p.coverage != null ? Number(p.coverage) : null });
+                    }
+                    const ga = (apiAssessment as any)?.generatedAt;
+                    if (ga) events.push({ date: String(ga), kind: 'Assessment published', detail: `${apiAssessment?.status || ''}${(apiAssessment as any)?.version ? ' · ' + (apiAssessment as any).version : ''}` });
+                    if ((selectedField as any).planting_date) events.push({ date: String((selectedField as any).planting_date), kind: 'Season planted (recorded)', detail: `${(selectedField as any).current_crop || selectedField.crop_type || ''}` });
+                    if ((selectedField as any).expected_harvest_date) events.push({ date: String((selectedField as any).expected_harvest_date), kind: 'Expected harvest (recorded)', detail: '' });
+                    events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+                    if (events.length === 0) return <EmptyNote title={t('agriculture.noEvents', 'No recorded events for this field yet.')} />;
+                    const shown = events.slice(0, 12);
+                    const groups = new Map<string, typeof shown>();
+                    for (const e of shown) {
+                      const key = new Date(e.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' });
+                      groups.set(key, [...(groups.get(key) || []), e]);
+                    }
+                    return (
+                      <div>
+                        {[...groups.entries()].map(([month, list]) => (
+                          <section key={month} className="grid gap-x-6 border-t border-line pb-7 pt-4 sm:grid-cols-[120px_minmax(0,1fr)]">
+                            <h3 className="text-base text-ink-2 sm:sticky sm:top-2 sm:self-start">{month}</h3>
+                            <ul>
+                              {list.map((e, i) => (
+                                <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-2.5 text-sm last:border-0">
+                                  <span className="num w-[86px] shrink-0 text-ink-3">{fmtDate(e.date, locale)}</span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block text-ink">{e.kind}</span>
+                                    {e.detail && <span className="block text-ink-3">{e.detail}</span>}
+                                  </span>
+                                  {e.badge != null && <QualityBadge pct={e.badge} />}
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </Section>
+              </div>
+            )}
+
+            {tab === 'reports' && (
+              <div ref={reportSectionRef} className="max-w-[860px]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-xl text-ink">{t('agriculture.report.title', 'Field Intelligence Report')}</h2>
+                  {apiAssessment && <Tag tone="accent">{t(`agriculture.status.${apiAssessment.status}`, apiAssessment.status)}</Tag>}
                 </div>
-                <div className="text-[10px] text-[var(--text-disabled)] mt-1">{cropTimeline.length} {t('agri.crop.observations', 'observations')} · {t('agri.crop.acquisitionDate', 'Acquisition date')}</div>
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {cropTimeline.map((o: any, i: number) => (
-                    <button key={o.id} onClick={() => setSelectedCropObs(selectedCropObs === i ? null : i)}
-                      className={`px-2 py-1 rounded text-[9px] transition-all ${selectedCropObs === i ? 'bg-[var(--emerald)]/20 ring-1 ring-[var(--emerald)]' : 'bg-[var(--surface)] hover:bg-[var(--surface-hover)]'}`}>
-                      {o.date ? fmtDate(o.date, locale) : '—'}: {o.mean != null ? o.mean.toFixed(3) : 'n/a'}
+                <div className="mt-1 flex items-center gap-1.5 text-xs text-ink-3">
+                  <Clock size={11} /> {t('agriculture.report.generated', 'Generated')}: {apiAssessment ? fmtDate(apiAssessment.generatedAt, locale) : '—'}
+                </div>
+
+                {apiAssessmentLoading && <p className="mt-4 text-sm text-ink-3">{t('agriculture.assistant.thinking', 'Analyzing field data...')}</p>}
+                {!apiAssessmentLoading && apiAssessmentError && (
+                  <Callout tone="warn" className="mt-4">
+                    {apiAssessmentError === 'pending'
+                      ? t('agriculture.assistant.pending', 'No published assessment yet. Satellite processing and assessment generation run automatically in the background; this section updates when a new version is published.')
+                      : t('agriculture.assistant.failed', 'The request failed. Please try again.')}
+                  </Callout>
+                )}
+
+                {apiAssessment && (
+                  <>
+                    {apiAssessment.sourceStatus && (
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        {Object.entries(apiAssessment.sourceStatus).map(([k, v]) => (
+                          <Tag key={k} tone={v === 'available' ? 'mineral' : v === 'partial' || v === 'historical' ? 'amber' : undefined}>
+                            {k}: {t(`agri.sourceStatus.${v}`, v)}
+                          </Tag>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="mt-4 max-w-[72ch] text-md text-ink-2">{apiAssessment.summary}</p>
+
+                    {(apiAssessment.findings || []).length > 0 && (
+                      <Section title={t('agriculture.report.keyObservations', 'Key observations')} actions={<span className="num text-sm text-ink-3">{(apiAssessment.findings || []).length}</span>} className="mt-10">
+                        <div className="border-t border-line">
+                          {(apiAssessment.findings || []).map((f, i) => (
+                            <Disclosure
+                              key={`${f.metric}-${i}`}
+                              title={<span className="inline-flex items-center gap-2"><Leaf size={12} className="text-[var(--ds-accent-text)]" />{findingTitle(f, t)}</span>}
+                              aside={<FreshnessPill label={f.freshness} t={t} />}
+                            >
+                              <div className="space-y-1.5">
+                                <p>{findingDetail(f, t, cropLabel(selectedField.crop_type, locale))}</p>
+                                {(f.evidence || []).length > 0 && <p><span className="text-ink-3">{t('agriculture.report.evidence', 'Evidence')}:</span> {f.evidence.map(e => `${e.label}: ${e.value} (${e.source}${e.time ? ', ' + e.time : ''})`).join(' · ')}</p>}
+                                <p><span className="text-ink-3">{t('agriculture.report.confidence', 'Confidence')}:</span> {t(`agriculture.report.${f.confidence}`, f.confidence)}</p>
+                                <p><span className="text-ink-3">{t('agriculture.report.limitation', 'Limitation')}:</span> {f.limitation}</p>
+                                <p><span className="text-ink-3">{t('agriculture.report.nextStep', 'Next step')}:</span> {f.nextStep}</p>
+                              </div>
+                            </Disclosure>
+                          ))}
+                        </div>
+                      </Section>
+                    )}
+
+                    {ndviTrendData.length >= 2 && (
+                      <Section
+                        title={t('agriculture.report.temporalTitle', 'Satellite observations over time')}
+                        desc={t('agriculture.report.temporalNote', 'A measured difference does not by itself establish an agricultural cause.')}
+                        className="mt-10"
+                      >
+                        <Panel flush>
+                          <div className="p-3" dir="ltr" style={{ height: 200 }}>
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={ndviTrendData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                                <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} />
+                                <YAxis domain={[-1, 1]} tick={{ fontSize: 10, fill: 'var(--text-tertiary)' }} width={28} />
+                                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
+                                <Legend wrapperStyle={{ fontSize: 11 }} />
+                                <Line type="monotone" dataKey="mean" name={t('agriculture.meanNDVI', 'Mean NDVI')} stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </Panel>
+                      </Section>
+                    )}
+
+                    {(apiAssessment.recommendations || []).length > 0 && (
+                      <Section title={t('agriculture.report.investigations', 'Recommended investigations')} className="mt-10">
+                        <ul className="border-t border-line">
+                          {(apiAssessment.recommendations || []).map((rec, i) => (
+                            <li key={i} className="border-b border-line py-2.5 text-sm">
+                              <div className="text-ink-2">{recAction(rec, t)}</div>
+                              <div className="mt-0.5 text-xs text-ink-3">{t('agri.actions.verify', 'Verify')}: {recVerify(rec, t)}</div>
+                            </li>
+                          ))}
+                        </ul>
+                      </Section>
+                    )}
+
+                    <div className="mt-10 border-t border-line">
+                      <Disclosure title={t('agriculture.report.methodology', 'Methodology & thresholds')}>
+                        <div className="space-y-0.5 text-xs">
+                          <div>{apiAssessment.methodology.thresholdsSource}</div>
+                          <div>{t('agri.overview.completeness', 'Data completeness')}: {apiAssessment.completeness}%</div>
+                          {(apiAssessment.dataQuality?.missing || []).length > 0 && <div>{t('agri.report.limitationTitle', 'Data limitations')}: {(apiAssessment.dataQuality?.missing || []).join(', ')}</div>}
+                        </div>
+                      </Disclosure>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {tab === 'assistant' && (
+              <div className="max-w-[820px]">
+                <Section
+                  title={<span className="inline-flex items-center gap-2"><Sparkles size={16} className="text-[var(--ds-accent-text)]" /> {t('agriculture.assistant.title', 'Ask Agriculture')}</span>}
+                  desc={<>{t('agriculture.assistant.subtitle', "Answers grounded in this field's available data")} · {t('agriculture.assistant.ruleBased', 'Rule-based analysis (no AI model)')}</>}
+                  actions={<Tag tone="accent">{t('agriculture.assistant.clearContext', 'Context: {field}').replace('{field}', selectedField.name)}</Tag>}
+                >
+                  {chat.length === 0 && (
+                    <div className="mb-3 flex flex-wrap gap-1.5">
+                      {suggested.map(s => (
+                        <button key={s.key} onClick={() => askQuestion(s.q)} className="rounded-full border border-line px-2.5 py-1 text-[11px] text-ink-2 hover:border-accent-text hover:text-accent-text">
+                          {s.q}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="max-h-[420px] space-y-3 overflow-y-auto border-t border-line pt-3">
+                    {chat.map((m, i) => (
+                      <div key={i} className={`text-xs ${m.role === 'user' ? 'text-end' : ''}`}>
+                        {m.role === 'user' ? (
+                          <span className="inline-block rounded-[6px] bg-wash px-3 py-1.5 text-accent-text">{m.text}</span>
+                        ) : m.answer ? (
+                          <div className="space-y-1.5 rounded-[6px] border border-line bg-deep p-2.5">
+                            <div><span className="text-ink-3">{t('agriculture.assistant.finding', 'Finding')}:</span> <span className="text-ink-2">{m.answer.finding}</span></div>
+                            {(m.answer?.evidence || []).length > 0 && <div><span className="text-ink-3">{t('agriculture.assistant.evidence', 'Evidence')}:</span> <span className="text-ink-3">{m.answer.evidence.join(' · ')}</span></div>}
+                            <div><span className="text-ink-3">{t('agriculture.assistant.interpretation', 'Interpretation')}:</span> <span className="text-ink-2">{m.answer.interpretation}</span></div>
+                            <div><span className="text-ink-3">{t('agriculture.assistant.limitations', 'Limitations')}:</span> <span className="text-ink-3">{m.answer.limitations}</span></div>
+                            <div><span className="text-ink-3">{t('agriculture.assistant.nextInvestigation', 'Next investigation')}:</span> <span className="text-ink-2">{m.answer.nextInvestigation}</span></div>
+                          </div>
+                        ) : (
+                          <span className="inline-block rounded-[6px] border border-line px-3 py-1.5 text-ink-3">{m.text}</span>
+                        )}
+                      </div>
+                    ))}
+                    {chatBusy && <div className="flex items-center gap-1 text-xs text-ink-3"><span className="animate-pulse">●</span> {t('agriculture.assistant.thinking', 'Analyzing field data...')}</div>}
+                    <div ref={chatEndRef} />
+                  </div>
+
+                  <div className="mt-3 flex gap-2">
+                    <TextField
+                      className="min-w-0 flex-1"
+                      hideLabel
+                      label={t('agriculture.assistant.placeholder', 'Ask about this field...')}
+                      placeholder={t('agriculture.assistant.placeholder', 'Ask about this field...')}
+                      value={chatInput}
+                      onChange={e => setChatInput(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') askQuestion(chatInput); }}
+                    />
+                    <Button variant="primary" onClick={() => askQuestion(chatInput)} disabled={chatBusy || !chatInput.trim()}><Send size={14} /> {t('agriculture.assistant.send', 'Send')}</Button>
+                  </div>
+                </Section>
+              </div>
+            )}
+
+          </div>
+        </div>
+      ) : (
+        /* ---------- field directory (reference Fields page) ---------- */
+        <div className="mt-6">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <div className="text-sm font-medium text-ink-2">
+              {t('agriculture.registeredFields', 'Registered Fields')} <span className="num text-ink-3">({fields.length})</span>
+            </div>
+          </div>
+
+          <div className="mb-4 flex flex-wrap items-center gap-2.5">
+            <SearchField
+              className="w-full sm:w-[300px]"
+              label={t('agriculture.searchFields', 'Search fields')}
+              placeholder={t('agriculture.searchFields', 'Search fields by name or crop…')}
+              value={fieldSearch}
+              onChange={setFieldSearch}
+            />
+            <Menu
+              label={t('agriculture.filterFields', 'Filter fields')}
+              width={230}
+              align="start"
+              trigger={(p) => (
+                <Button {...p} icon={<Filter size={14} />}>
+                  {t('agriculture.filter', 'Filter')}
+                  {fieldFilter !== 'all' && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] text-accent-ink">1</span>}
+                </Button>
+              )}
+            >
+              {(close) => (
+                <>
+                  {FIELD_FILTERS.map(([key, label]) => (
+                    <button key={key} type="button" className={menuItem} aria-pressed={fieldFilter === key} onClick={() => { setFieldFilter(key); close(); }}>
+                      <span className="w-3.5 text-accent-text">{fieldFilter === key ? <Check size={13} /> : null}</span>
+                      {label}
                     </button>
                   ))}
-                </div>
-                {selectedCropObs !== null && cropTimeline[selectedCropObs] && (
-                  <div className="mt-2 p-2 rounded-[var(--radius-sm)] bg-black/10 text-[10px]">
-                    <div className="text-[var(--text-tertiary)]">{cropTimeline[selectedCropObs].date ? fmtDate(cropTimeline[selectedCropObs].date, locale) : '—'}</div>
-                    <div>Mean NDVI: {cropTimeline[selectedCropObs].mean != null ? cropTimeline[selectedCropObs].mean.toFixed(3) : 'n/a'} · Median: {cropTimeline[selectedCropObs].median?.toFixed(3) ?? '—'} · Coverage: {cropTimeline[selectedCropObs].coverage != null ? cropTimeline[selectedCropObs].coverage.toFixed(1) : '—'}%{' '}<QualityBadge pct={cropTimeline[selectedCropObs].coverage != null ? Number(cropTimeline[selectedCropObs].coverage) : null} /></div>
-                    <div className="text-[var(--text-disabled)]">Product: {cropTimeline[selectedCropObs].id} · {cropTimeline[selectedCropObs].resolution ?? '—'} m · <a className="underline" href={`#/atlas?field=${encodeURIComponent(selectedField.id)}`}>View raster in Atlas</a></div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Change detection */}
-            {cropDelta != null && cropPrev && (
-              <div className="mb-3 p-3 rounded-[var(--radius-sm)] bg-[var(--background)] border border-[var(--border)]">
-                <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agri.crop.change', 'Vegetation change detection')}</div>
-                <div className="text-xs text-[var(--text-secondary)]">
-                  {t('agri.crop.previous', 'Previous observation')}: <span dir="ltr">{cropPrev.mean?.toFixed(4)}</span> ({fmtDate(cropPrev.date, locale)}) → {t('agri.crop.latestObs', 'Latest observation')}: <span dir="ltr">{cropLatest?.mean?.toFixed(4)}</span> ({fmtDate(cropLatest?.date, locale)})
-                </div>
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="text-[10px] text-[var(--text-disabled)] uppercase">{t('agri.crop.delta', 'Change')}:</span>
-                  <Pill tone="slate">
-                    {cropDelta > 0.05 ? t('agri.crop.increase', 'Increase') : cropDelta < -0.05 ? t('agri.crop.decrease', 'Decrease') : t('agri.crop.stable', 'Relatively stable')}
-                  </Pill>
-                  <span dir="ltr" className="text-xs font-medium">{cropDelta >= 0 ? '+' : ''}{cropDelta.toFixed(4)}</span>
-                </div>
-                <div className="text-[10px] text-[var(--text-disabled)] mt-1">{t('agri.crop.provisional', 'Change thresholds are provisional and configurable. Direction only — an NDVI change alone does not establish its cause or a change in crop condition.')}</div>
-              </div>
-            )}
-
-            {/* Baseline */}
-            <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--background)] border border-[var(--border)]">
-              <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agri.crop.baseline', 'Historical baseline')}</div>
-              {cropBaseline != null ? (
-                <div className="text-xs text-[var(--text-secondary)]">
-                  {t('agri.crop.baselineValue', 'Baseline median')}: <span dir="ltr" className="font-medium">{cropBaseline.toFixed(4)}</span>
-                  <div className="text-[10px] text-[var(--text-disabled)] mt-0.5">{t('agri.crop.baselineMethod', 'Baseline = median of previous compatible observations')}</div>
-                </div>
-              ) : (
-                <div className="text-xs text-[var(--text-tertiary)]">{t('agri.crop.insufficientHistory', 'Insufficient historical observations for baseline comparison.')}</div>
+                </>
               )}
-            </div>
-
-            {/* Evidence-linked findings from the crop-health rules (single fetch) */}
-            {cropHealthFindings.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1.5">{t('agri.cropHealth.findings', 'Findings')}</div>
-                {cropHealthFindings.map((f: any, i: number) => (
-                  <div key={i} className={`flex items-start gap-2 text-[11px] ${f.severity === 'warning' ? 'text-amber-500' : 'text-[var(--text-secondary)]'}`}>
-                    {f.severity === 'warning' ? <AlertTriangle size={13} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[var(--emerald)]" />}
-                    <span>{f.detail}{f.limitation && <span className="block text-[9px] text-[var(--text-disabled)] mt-0.5">{f.limitation}</span>}</span>
-                  </div>
-                ))}
-                {cropHealthDisclaimer && <div className="text-[9px] text-[var(--text-disabled)] leading-relaxed">{cropHealthDisclaimer}</div>}
-              </div>
-            )}
+            </Menu>
+            <span className="ms-auto text-sm text-ink-3">{filteredFields.length} / {fields.length}</span>
           </div>
 
-          {/* History — actual recorded events for this field */}
-          <div id="ws-history" className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-2">{t('agriculture.history', 'History')}</div>
-            {(() => {
-              const events: { date: string; kind: string; detail: string; badge?: number | null }[] = [];
-              for (const p of cropTimeline) {
-                if (!p.date) continue;
-                events.push({ date: String(p.date), kind: 'NDVI observation', detail: p.mean != null ? `mean ${p.mean.toFixed(3)} · coverage ${p.coverage != null ? p.coverage.toFixed(1) + '%' : 'n/a'}` : 'no valid mean', badge: p.coverage != null ? Number(p.coverage) : null });
+          {fields.length === 0 ? (
+            <EmptyNote icon={<Sprout size={22} />} title={t('agriculture.noFields', 'No fields registered yet')} action={<Button size="sm" onClick={openCreate}>{t('agriculture.addField', 'Add Field')}</Button>}>
+              {t('agriculture.noFieldsHint', 'Click "Add Field" to register your first field')}
+            </EmptyNote>
+          ) : (
+            <DataTable
+              label={t('agriculture.registeredFields', 'Registered Fields')}
+              rows={filteredFields}
+              cols={[
+                {
+                  key: 'name', header: t('agriculture.fieldName', 'Field'), sort: (f) => f.name,
+                  cell: (f) => (
+                    <span className="block min-w-0">
+                      <span className="block truncate text-md text-ink">{f.name}</span>
+                      <span className="block truncate text-sm text-ink-3">
+                        {cropLabel(f.crop_type || f.current_crop, locale)}
+                        {f.area_hectares ? ` · ${Number(f.area_hectares).toFixed(2)} ha` : ''}
+                        {f.planting_date ? ` · ${t('agriculture.plantingDate', 'Planting Date')} ${fmtDate(f.planting_date, locale)}` : ''}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  key: 'assessment', header: t('agriculture.assessmentLabel', 'Assessment'), sort: (f) => (f.has_assessment ? 1 : 0),
+                  cell: (f) => f.has_assessment
+                    ? <Tag tone="mineral">{t('agriculture.assessmentAvailable', 'Assessment available')}</Tag>
+                    : <Tag>{t('agriculture.assessmentPending', 'Assessment pending')}</Tag>,
+                },
+                {
+                  key: 'ndvi', header: t('agriculture.meanNDVI', 'Mean NDVI'), end: true, sort: (f) => (f.latest_ndvi_mean == null ? -1 : Number(f.latest_ndvi_mean)),
+                  cell: (f) => f.latest_ndvi_mean != null
+                    ? <span className="num">{Number(f.latest_ndvi_mean).toFixed(3)} <span className="text-ink-3">{fmtDate(f.latest_ndvi_date, locale)}</span></span>
+                    : <span className="text-[var(--ds-amber)]">{t('agriculture.noUsableObservation', 'No usable observation')}</span>,
+                },
+                {
+                  key: 'quality', header: t('agri.soil.coverage', 'Coverage'), from: 'lg', end: true,
+                  cell: (f) => f.latest_ndvi_mean != null
+                    ? <QualityBadge pct={f.latest_ndvi_coverage != null ? Number(f.latest_ndvi_coverage) : null} />
+                    : <span className="text-ink-3">—</span>,
+                },
+                {
+                  key: 'actions', header: '', end: true,
+                  cell: (f) => (
+                    <span className="flex justify-end">
+                      <IconButton label={t('agriculture.delete', 'Delete')} onClick={(e) => { e.stopPropagation(); deleteField(f.id); }}>
+                        <Trash2 size={14} />
+                      </IconButton>
+                    </span>
+                  ),
+                },
+              ] as Col<AgriField>[]}
+              rowKey={(f) => f.id}
+              selected={selectedField?.id ?? null}
+              onRow={(f) => { setSelectedField(f); setMapMarker(null); }}
+              empty={
+                <EmptyNote title={t('agriculture.noMatch', 'No fields match the current filter.')} action={<Button size="sm" onClick={() => { setFieldSearch(''); setFieldFilter('all'); }}>{t('agriculture.clearFilters', 'Clear filters')}</Button>} />
               }
-              const ga = (apiAssessment as any)?.generatedAt;
-              if (ga) events.push({ date: String(ga), kind: 'Assessment published', detail: `${apiAssessment?.status || ''}${(apiAssessment as any)?.version ? ' · ' + (apiAssessment as any).version : ''}` });
-              if ((selectedField as any).planting_date) events.push({ date: String((selectedField as any).planting_date), kind: 'Season planted (recorded)', detail: `${(selectedField as any).current_crop || selectedField.crop_type || ''}` });
-              if ((selectedField as any).expected_harvest_date) events.push({ date: String((selectedField as any).expected_harvest_date), kind: 'Expected harvest (recorded)', detail: '' });
-              events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-              if (events.length === 0) return <div className="text-xs text-[var(--text-tertiary)]">No recorded events for this field yet.</div>;
-              return (
-                <div className="space-y-1.5">
-                  {events.slice(0, 12).map((e, i) => (
-                    <div key={i} className="flex items-center gap-3 text-[11px]">
-                      <span className="text-[var(--text-tertiary)] tabular-nums" style={{ minWidth: 86 }}>{fmtDate(e.date, locale)}</span>
-                      <span className="font-medium text-[var(--text-secondary)]">{e.kind}</span>
-                      <span className="text-[var(--text-tertiary)]">{e.detail}</span>
-                      {e.badge != null && <QualityBadge pct={e.badge} />}
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-          </div>
+            />
+          )}
 
-          {/* Ask Agriculture */}
-          <div className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-sm font-medium mb-1">
-              <Sparkles size={16} className="text-[var(--emerald)]" /> {t('agriculture.assistant.title', 'Ask Agriculture')}
+          <Section
+            title={t('agriculture.fieldMap', 'Field map')}
+            desc={t('agriculture.fieldMapDesc', 'Click a field outline to open its workspace. Register a field to pin a location.')}
+            className="mt-12"
+          >
+            <div className="overflow-hidden rounded-[8px] border border-line" style={{ height: 420 }}>
+              <MapContainer center={mapCenter} zoom={5} className="h-full w-full" scrollWheelZoom={true}>
+                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; OpenStreetMap' />
+                <MapClickCatcher active={false} onPick={handleMapPick} />
+                {fields.map(field => {
+                  const coords = geoJsonToLatLngs(field.boundary_geojson);
+                  if (coords.length === 0) return null;
+                  return (
+                    <Polygon key={field.id} positions={coords}
+                      pathOptions={{ color: selectedField?.id === field.id ? '#10b981' : '#6366f1', fillColor: selectedField?.id === field.id ? '#10b981' : '#6366f1', fillOpacity: 0.2, weight: 2 }}
+                      eventHandlers={{ click: () => { setSelectedField(field); setMapMarker(null); } }} />
+                  );
+                })}
+                {mapMarker && (
+                  <Marker position={mapMarker} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
+                    <Popup>{showCreate ? t('agriculture.newFieldLocation', 'New field location') : t('agriculture.fieldCentre', 'Field centre')}</Popup>
+                  </Marker>
+                )}
+                {selectedCenter && !mapMarker && !showCreate && (
+                  <Marker position={selectedCenter} icon={L.divIcon({ className: '', html: '<div style="background:#10b981;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)"></div>', iconSize: [14, 14] })}>
+                    <Popup>{selectedField?.name}</Popup>
+                  </Marker>
+                )}
+              </MapContainer>
             </div>
-            <div className="text-[10px] text-[var(--text-disabled)] mb-2">{t('agriculture.assistant.subtitle', 'Answers grounded in this field\'s available data')} · {t('agriculture.assistant.ruleBased', 'Rule-based analysis (no AI model)')}</div>
-            <div className="text-[10px] text-[var(--emerald)] mb-2">{t('agriculture.assistant.clearContext', 'Context: {field}').replace('{field}', selectedField.name)}</div>
-
-            {chat.length === 0 && (
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {suggested.map(s => (
-                  <button key={s.key} onClick={() => askQuestion(s.q)} className="text-[11px] px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--emerald)] hover:text-[var(--emerald)]">
-                    {s.q}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-2 max-h-[360px] overflow-y-auto mb-2">
-              {chat.map((m, i) => (
-                <div key={i} className={`text-xs ${m.role === 'user' ? 'text-end' : ''}`}>
-                  {m.role === 'user' ? (
-                    <span className="inline-block bg-[var(--emerald)]/15 text-[var(--emerald)] rounded-[var(--radius-sm)] px-3 py-1.5">{m.text}</span>
-                  ) : m.answer ? (
-                    <div className="border border-[var(--border)] rounded-[var(--radius-sm)] p-2.5 space-y-1.5 bg-[var(--background)]">
-                      <div><span className="text-[var(--text-disabled)]">{t('agriculture.assistant.finding', 'Finding')}:</span> <span className="text-[var(--text-secondary)]">{m.answer.finding}</span></div>
-                      {(m.answer?.evidence || []).length > 0 && <div><span className="text-[var(--text-disabled)]">{t('agriculture.assistant.evidence', 'Evidence')}:</span> <span className="text-[var(--text-tertiary)]">{m.answer.evidence.join(' · ')}</span></div>}
-                      <div><span className="text-[var(--text-disabled)]">{t('agriculture.assistant.interpretation', 'Interpretation')}:</span> <span className="text-[var(--text-secondary)]">{m.answer.interpretation}</span></div>
-                      <div><span className="text-[var(--text-disabled)]">{t('agriculture.assistant.limitations', 'Limitations')}:</span> <span className="text-[var(--text-tertiary)]">{m.answer.limitations}</span></div>
-                      <div><span className="text-[var(--text-disabled)]">{t('agriculture.assistant.nextInvestigation', 'Next investigation')}:</span> <span className="text-[var(--text-secondary)]">{m.answer.nextInvestigation}</span></div>
-                    </div>
-                  ) : (
-                    <span className="inline-block text-[var(--text-tertiary)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 py-1.5">{m.text}</span>
-                  )}
-                </div>
-              ))}
-              {chatBusy && <div className="text-xs text-[var(--text-tertiary)] flex items-center gap-1"><span className="animate-pulse">●</span> {t('agriculture.assistant.thinking', 'Analyzing field data...')}</div>}
-              <div ref={chatEndRef} />
-            </div>
-
-            <div className="flex gap-2">
-              <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') askQuestion(chatInput); }}
-                placeholder={t('agriculture.assistant.placeholder', 'Ask about this field...')}
-                className="flex-1 px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm" />
-              <Btn variant="primary" onClick={() => askQuestion(chatInput)} disabled={chatBusy || !chatInput.trim()}><Send size={14} /> {t('agriculture.assistant.send', 'Send')}</Btn>
-            </div>
-          </div>
-
-          {/* Satellite search */}
-          <div className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-sm font-medium mb-3"><Satellite size={16} className="text-[var(--cyan)]" /> {t('agriculture.satellite', 'Satellite & Vegetation')}</div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-3">
-              <input type="date" lang={locale} value={satDateRange.start} onChange={e => setSatDateRange({ ...satDateRange, start: e.target.value })} className="px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-xs" />
-              <input type="date" lang={locale} value={satDateRange.end} onChange={e => setSatDateRange({ ...satDateRange, end: e.target.value })} className="px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-xs" />
-              <input type="number" value={satDateRange.maxCloud} onChange={e => setSatDateRange({ ...satDateRange, maxCloud: e.target.value })} placeholder={t('agriculture.maxCloud', 'Max cloud %')} className="px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-xs" />
-              <Btn variant="primary" onClick={searchSatellite} disabled={satLoading}>{satLoading ? t('agriculture.searching', 'Searching...') : t('agriculture.search', 'Search')}</Btn>
-            </div>
-            {satError && <div className="text-xs text-amber-400 mb-2">{satError}</div>}
-            {satResults.length === 0 && !satLoading && !satError && <div className="text-xs text-[var(--text-tertiary)]">{t('agriculture.noSearchYet', 'No search performed yet.')}</div>}
-            {satResults.length > 0 && (
-              <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                <div className="text-xs text-[var(--text-tertiary)] mb-1">{satResults.length} {t('agriculture.acquisitionsFound', 'acquisitions found')}</div>
-                {satResults.map((acq: any, i: number) => (
-                  <div key={i} className="flex items-center justify-between p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
-                    <div>
-                      <div className="text-xs font-medium" dir="ltr">{acq.productId?.substring(0, 40)}...</div>
-                      <div className="text-[10px] text-[var(--text-tertiary)]">{new Date(acq.acquisitionDate).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB')} · <span dir="ltr">{acq.cloudCover?.toFixed(1)}%</span></div>
-                    </div>
-                    <Pill tone={acq.cloudCover < 10 ? 'emerald' : acq.cloudCover < 30 ? 'amber' : 'rose'}>{acq.cloudCover < 10 ? t('agriculture.clear', 'clear') : acq.cloudCover < 30 ? t('agriculture.partial', 'partial') : t('agriculture.cloudy', 'cloudy')}</Pill>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Stored products + NDVI */}
-          <div className="mt-4 p-4 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-sm font-medium mb-3"><Satellite size={16} className="text-[var(--cyan)]" /> {t('agriculture.storedProducts', 'Stored NDVI Products')}{statsLoading && <span className="text-[10px] text-[var(--text-disabled)]">· {t('agriculture.productsLoading', 'Loading...')}</span>}</div>
-            {productsLoading && <div className="text-xs text-[var(--text-tertiary)]">{t('agriculture.productsLoading', 'Loading products...')}</div>}
-            {!productsLoading && productsError && <div className="text-xs text-amber-400">{productsError}</div>}
-            {!productsLoading && !productsError && products.length === 0 && (
-              <div className="text-xs text-[var(--text-tertiary)] space-y-1">
-                <div className="font-medium text-[var(--text-secondary)]">{t('agri.vegetation.unavailable', 'Satellite vegetation analysis unavailable')}</div>
-                <div>{t('agri.vegetation.unavailableDetail', 'No processed satellite vegetation product exists for this field yet.')}</div>
-                <div className="text-[var(--text-disabled)]">{t('agri.vegetation.action', 'Process satellite imagery')}: {t('agri.vegetation.actionDetail', 'Processing Sentinel-2 imagery produces an NDVI baseline and statistics for this field.')}</div>
-              </div>
-            )}
-            {!productsLoading && products.length > 0 && (
-              <div className="flex items-center gap-2">
-                <select value={selectedProductId || ''} onChange={e => { setSelectedProductId(e.target.value); setNdvi(null); }} className="px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-xs flex-1">
-                  <option value="">{t('agriculture.selectProduct', 'Select product...')}</option>
-                  {products.map(p => <option key={p.id} value={p.id}>{p.id} ({p.observedAt ? fmtDate(p.observedAt, locale) : '—'})</option>)}
-                </select>
-                <Btn variant="primary" onClick={() => selectedProductId && loadNDVI(selectedProductId)} disabled={ndviLoading || !selectedProductId}>{ndviLoading ? t('agriculture.loadingNDVI', 'Loading...') : t('agriculture.loadNDVI', 'Load NDVI')}</Btn>
-              </div>
-            )}
-            {ndviError && <div className="text-xs text-red-400 mt-2">{ndviError}</div>}
-            {ndvi && (
-              <div className="mt-3">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.meanNDVI', 'Mean NDVI')}</div><div className="font-semibold text-sm" dir="ltr">{ndvi.stats?.mean?.toFixed(4) ?? '—'}</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.minMax', 'Min / Max')}</div><div className="font-semibold text-sm" dir="ltr">{ndvi.stats?.min?.toFixed(3) ?? '—'} / {ndvi.stats?.max?.toFixed(3) ?? '—'}</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.validPixels', 'Valid Pixels')}</div><div className="font-semibold text-sm" dir="ltr">{ndvi.stats?.valid_pixels?.toLocaleString() ?? '—'}</div></div>
-                  <div><div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('agriculture.resolution', 'Resolution')}</div><div className="font-semibold text-sm" dir="ltr">{ndvi.width} × {ndvi.height}</div></div>
-                </div>
-                {ndvi.png_base64 && <img src={`data:image/png;base64,${ndvi.png_base64}`} alt="NDVI Raster" className="w-full rounded-lg border border-[var(--border)]" style={{ maxHeight: '400px', objectFit: 'contain' }} />}
-              </div>
-            )}
-          </div>
-        </Card>
+          </Section>
+        </div>
       )}
-
-      {/* WaPOR v3 — FAO Remote Sensing Water Productivity */}
-      {selectedField && <div id="ws-water"><WaporSection field={selectedField} /></div>}
-      {selectedField && <div id="ws-soil"><SoilSection field={selectedField} /></div>}
-      {selectedField && <FieldSensorsSection field={selectedField} />}
-      {selectedField && assessment && <CrossSourceSection field={selectedField} assessment={assessment} />}
     </div>
   );
 }

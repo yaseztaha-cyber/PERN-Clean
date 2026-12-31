@@ -127,8 +127,10 @@ describe('Virtual sensor estimators — public-domain formula anchors', () => {
     }
   });
 
-  it('heat index returns null below 20°C air temperature (out-of-range gate)', () => {
-    expect(estimateHeatIndex({ tmp: 18, hum: 60 })).toBeNull();
+  it('heat index returns air temperature below 80F (NWS rule, no null gate)', () => {
+    const est = estimateHeatIndex({ tmp: 18, hum: 60 });
+    expect(est).not.toBeNull();
+    expect(est!.value).toBeCloseTo(18, 0);
     expect(estimateHeatIndex({ tmp: 30 })).toBeNull(); // missing humidity
     expect(estimateHeatIndex({ hum: 60 })).toBeNull(); // missing temperature
   });
@@ -257,3 +259,4 @@ describe('2026-10-27 estimator audit — correction anchors', () => {
     expect(tier4.map(r => r.id).sort()).toEqual(['vdo', 'vnh3']);
   });
 });
+

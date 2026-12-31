@@ -1,8 +1,10 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import { apiClient } from '../lib/api-client';
-import { PageHeader, Pill, Card, Btn, ProgressRing } from '../components/ui';
-import { Cpu, Search, Wifi, Clock, CircleSlash, Plus, Trash2 } from 'lucide-react';
+import { Pill, Btn, ProgressRing } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Segmented, SearchField, Tag } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
+import { Cpu, Wifi, Clock, CircleSlash, Plus, Trash2, ChevronRight } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { ErrorState } from '../components/ErrorState';
@@ -113,129 +115,173 @@ export default function DevicesPage() {
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto">
-      <PageHeader
+    <div className="mx-auto max-w-[1200px]">
+      <PageBar
+        eyebrow="Monitoring"
         title={t('devices.title', 'Device Management')}
-        subtitle={t('devices.subtitle', 'Real connected device fleet')}
-        right={
-          <div className="flex items-center gap-2">
+        context={
+          <>
+            <span>{t('devices.subtitle', 'Real connected device fleet')}</span>
             <Pill tone="emerald"><Wifi size={12} /> {t('devices.onlineCount', '{count} online', { count: online })}</Pill>
             <Pill tone={offline > 0 ? 'rose' : 'slate'}>{t('devices.offlineCount', '{count} offline', { count: offline })}</Pill>
-            <Btn variant="primary" size="sm" onClick={() => setShowCreate(!showCreate)}>
-              <Plus size={14} /> {t('devices.addDevice', 'Add Device')}
-            </Btn>
-          </div>
+          </>
+        }
+        actions={
+          <Btn variant="primary" size="sm" onClick={() => setShowCreate(!showCreate)}>
+            <Plus size={14} /> {t('devices.addDevice', 'Add Device')}
+          </Btn>
         }
       />
 
-      {/* Fleet Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8 grid-entrance">
-        <div className="rounded-[var(--radius-md)] p-4 bg-[var(--emerald-dim)] border-l-[3px] border-l-[var(--emerald)]">
-          <div className="section-label">{t('devices.fleetUptime', 'Fleet Uptime')}</div>
-          <div className="flex items-center gap-3 mt-2">
-            <ProgressRing value={uptimePct} size={44} strokeWidth={4} accent="emerald" />
-            <div className="text-2xl font-bold stat-number text-[var(--emerald)]">{uptimePct}%</div>
+      <PageIntro
+        question="Which devices are connected, and are they healthy?"
+        detail="Use this list to confirm a device is online, when it last reported, and whether it needs attention. Open a device for details, or add one manually if it hasn't auto-registered yet."
+        next={[
+          { label: 'See live sensor readings', to: '/sensors' },
+          { label: 'Check device alerts', to: '/alerts' },
+          { label: 'Set up a device', to: '/device-setup-guide' },
+        ]}
+      />
+
+      {/* Fleet facts */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-4 border-b border-[var(--border)] pb-5">
+        <div className="flex items-center gap-3">
+          <ProgressRing value={uptimePct} size={44} strokeWidth={4} accent="emerald" />
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('devices.fleetUptime', 'Fleet Uptime')}</div>
+            <div className="text-xl font-semibold tabular-nums text-[var(--emerald)]">{uptimePct}%</div>
           </div>
         </div>
-        <div className="rounded-[var(--radius-md)] p-4 bg-[var(--cyan-dim)] border-l-[3px] border-l-[var(--cyan)]">
-          <div className="section-label">{t('devices.totalDevices', 'Total Devices')}</div>
-          <div className="text-2xl font-bold stat-number text-[var(--cyan)] mt-2">{devices.length}</div>
+        <div>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('devices.totalDevices', 'Total Devices')}</div>
+          <div className="mt-0.5 text-xl font-semibold tabular-nums text-[var(--text-primary)]">{devices.length}</div>
         </div>
-        <div className="rounded-[var(--radius-md)] p-4 bg-[rgba(167,139,250,0.08)] border-l-[3px] border-l-[var(--violet)]">
-          <div className="section-label">{t('devices.deviceTypes', 'Device Types')}</div>
-          <div className="text-2xl font-bold stat-number text-[var(--violet)] mt-2">
-            {new Set(devices.map(d => d.type)).size}
-          </div>
+        <div>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('devices.deviceTypes', 'Device Types')}</div>
+          <div className="mt-0.5 text-xl font-semibold tabular-nums text-[var(--text-primary)]">{new Set(devices.map(d => d.type)).size}</div>
         </div>
       </div>
 
       {showCreate && (
-        <Card className="mb-6">
-          <div className="font-semibold mb-3">{t('devices.registerNewDevice', 'Register New Device')}</div>
-          <div className="flex gap-3 items-end">
-            <div className="flex-1">
-              <label htmlFor="device-create-id" className="block text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('devices.deviceIdLabel', 'Device ID *')}</label>
+        <Panel className="mt-6">
+          <div className="mb-3 text-sm font-semibold">{t('devices.registerNewDevice', 'Register New Device')}</div>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_160px_auto]">
+            <div>
+              <label htmlFor="device-create-id" className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('devices.deviceIdLabel', 'Device ID *')}</label>
               <input id="device-create-id" name="deviceId" value={newDevice.id} onChange={e => setNewDevice({ ...newDevice, id: e.target.value })}
-                placeholder="esp32-room-001" className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm" />
+                placeholder="esp32-room-001" className="h-[34px] w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]" />
             </div>
-            <div className="flex-1">
-              <label htmlFor="device-create-name" className="block text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('devices.nameLabel', 'Name')}</label>
+            <div>
+              <label htmlFor="device-create-name" className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('devices.nameLabel', 'Name')}</label>
               <input id="device-create-name" name="deviceName" value={newDevice.name} onChange={e => setNewDevice({ ...newDevice, name: e.target.value })}
-                placeholder={t('devices.namePlaceholder', 'Living Room Sensor')} className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm" />
+                placeholder={t('devices.namePlaceholder', 'Living Room Sensor')} className="h-[34px] w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]" />
             </div>
-            <div className="flex-1">
-              <label htmlFor="device-create-type" className="block text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('devices.typeLabel', 'Type')}</label>
+            <div>
+              <label htmlFor="device-create-type" className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('devices.typeLabel', 'Type')}</label>
               <select id="device-create-type" name="deviceType" value={newDevice.type} onChange={e => setNewDevice({ ...newDevice, type: e.target.value })}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm">
+                className="h-[34px] w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]">
                 <option>Generic</option><option>ESP32</option><option>NodeMCU</option><option>RPi</option><option>Arduino</option>
               </select>
             </div>
-            <button onClick={handleCreate} className="px-4 py-2 rounded-[var(--radius-sm)] bg-[var(--emerald)] text-white text-sm font-medium">{t('devices.create', 'Create')}</button>
+            <button onClick={handleCreate} className="btn btn-primary btn-sm">{t('devices.create', 'Create')}</button>
           </div>
-        </Card>
+        </Panel>
       )}
 
-      <div className="flex gap-3 mb-6">
-        <div className="flex-1 relative">
-          <Search size={16} aria-hidden="true" className="absolute left-4 rtl:left-auto rtl:right-4 top-1/2 -translate-y-1/2 text-[var(--text-disabled)]" />
-          <input type="text" placeholder={t('devices.searchPlaceholder', 'Search devices…')} value={search} onChange={e => handleSearchChange(e.target.value)}
-            aria-label={t('devices.searchPlaceholder', 'Search devices…')}
-            className="w-full pl-11 rtl:pl-4 rtl:pr-11 pr-4 py-2.5 rounded-[var(--radius-sm)] text-sm" />
-        </div>
-        <select value={filter} onChange={e => handleFilterChange(e.target.value as any)} aria-label={t('devices.filterAll', 'All Status')}
-          className="px-4 py-2.5 rounded-[var(--radius-sm)] text-sm">
-          <option value="all">{t('devices.filterAll', 'All Status')}</option>
-          <option value="online">{t('devices.status.online', 'Online')}</option>
-          <option value="warning">{t('devices.status.warning', 'Warning')}</option>
-          <option value="offline">{t('devices.status.offline', 'Offline')}</option>
-        </select>
+      {/* Filters */}
+      <div className="mt-6 flex flex-wrap items-center gap-2.5">
+        <SearchField className="w-full sm:w-[300px]" label={t('devices.searchPlaceholder', 'Search devices…')} placeholder={t('devices.searchPlaceholder', 'Search devices…')} value={search} onChange={handleSearchChange} />
+        <Segmented<'all' | 'online' | 'warning' | 'offline'>
+          label={t('devices.filterAll', 'All Status')}
+          value={filter}
+          onChange={handleFilterChange}
+          options={[
+            { value: 'all', label: t('devices.filterAll', 'All Status') },
+            { value: 'online', label: t('devices.status.online', 'Online') },
+            { value: 'warning', label: t('devices.status.warning', 'Warning') },
+            { value: 'offline', label: t('devices.status.offline', 'Offline') },
+          ]}
+        />
+        <span className="ms-auto text-xs text-[var(--text-tertiary)]">{filteredDevices.length} of {devices.length}</span>
       </div>
 
-      {loading ? (
-        <Card className="text-center py-16 text-[var(--text-disabled)]">{t('devices.loading', 'Loading devices...')}</Card>
-      ) : fetchError ? (
-        <Card><ErrorState onRetry={loadDevices} /></Card>
-      ) : devices.length === 0 ? (
-        <Card className="text-center py-16">
-          <div className="text-[var(--text-secondary)] text-lg font-medium mb-1">{t('devices.noDevicesTitle', 'No devices registered')}</div>
-          <p className="text-[var(--text-disabled)] text-sm max-w-md mx-auto">
+      <div className="mt-4">
+        {loading ? (
+          <div className="py-16 text-center text-sm text-[var(--text-tertiary)]">{t('devices.loading', 'Loading devices...')}</div>
+        ) : fetchError ? (
+          <Panel><ErrorState onRetry={loadDevices} /></Panel>
+        ) : devices.length === 0 ? (
+          <EmptyNote title={t('devices.noDevicesTitle', 'No devices registered')}>
             {t('devices.noDevicesMessage', 'Devices auto-register when they send MQTT data, or you can add one manually above.')}
-          </p>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 grid-entrance">
-          {filteredDevices.map((d) => (
-            <Link key={d.id} to={`/devices/${d.id}`}
-              className="card hover:border-[var(--emerald-glow)] cursor-pointer transition-colors group">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-[var(--radius-sm)] bg-[var(--emerald-dim)] text-[var(--emerald)] flex items-center justify-center">
-                    <Cpu size={20} aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="font-semibold">{d.name}</div>
-                    <div className="text-xs text-[var(--text-tertiary)] mt-0.5">{d.type}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Pill tone={statusMeta[d.status]?.tone || 'slate'}>
-                    {statusMeta[d.status]?.icon} {t('devices.status.' + (statusMeta[d.status]?.label || d.status), statusMeta[d.status]?.label || d.status)}
-                  </Pill>
-                  <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPendingDeleteId(d.id); }}
-                    aria-label={t('devices.deleteAria', 'Delete device {id}', { id: d.id })}
-                    className="md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 min-w-[44px] min-h-[44px] flex items-center justify-center p-1 rounded hover:bg-red-500/20 text-red-400 transition-opacity">
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <div className="mt-5 flex items-center justify-between text-xs text-[var(--text-tertiary)]">
-                <span className="px-2.5 py-1 rounded-lg bg-[var(--surface)]">{t('devices.idLabel', 'ID: {id}', { id: d.id })}</span>
-                <span>{t('devices.lastSeen', 'Last seen: {time}', { time: timeSince(d.last_seen) })}</span>
-              </div>
-            </Link>
-          ))}
+          </EmptyNote>
+        ) : filteredDevices.length === 0 ? (
+          <EmptyNote title="No device matches these filters" action={<button className="btn btn-sm" onClick={() => { handleSearchChange(''); handleFilterChange('all'); }}>Clear filters</button>}>
+            Try a different search term or status.
+          </EmptyNote>
+        ) : (
+          <div className="overflow-x-auto rounded-[8px] border border-[var(--border)]">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border)] bg-[var(--bg-1)] text-start text-[11px] uppercase tracking-wider text-[var(--text-tertiary)]">
+                  <th className="px-4 py-2.5 text-start font-medium">Device</th>
+                  <th className="px-4 py-2.5 text-start font-medium">Type</th>
+                  <th className="px-4 py-2.5 text-start font-medium">Status</th>
+                  <th className="px-4 py-2.5 text-end font-medium">Last seen</th>
+                  <th className="w-12 px-2 py-2.5" />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredDevices.map((d) => (
+                  <tr key={d.id} className="group border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-hover)]">
+                    <td className="px-4 py-3">
+                      <Link to={`/devices/${d.id}`} className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--emerald-dim)] text-[var(--emerald)]"><Cpu size={16} aria-hidden="true" /></span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[15px] text-[var(--text-primary)]">{d.name}</span>
+                          <span className="block truncate font-mono text-[11px] text-[var(--text-tertiary)]">{d.id}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">{d.type}</td>
+                    <td className="px-4 py-3">
+                      <Pill tone={statusMeta[d.status]?.tone || 'slate'}>
+                        {statusMeta[d.status]?.icon} {t('devices.status.' + (statusMeta[d.status]?.label || d.status), statusMeta[d.status]?.label || d.status)}
+                      </Pill>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-end text-xs text-[var(--text-tertiary)]">{timeSince(d.last_seen)}</td>
+                    <td className="px-2 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => setPendingDeleteId(d.id)}
+                          aria-label={t('devices.deleteAria', 'Delete device {id}', { id: d.id })}
+                          className="flex h-8 w-8 items-center justify-center rounded text-[var(--rose)] opacity-0 transition-opacity hover:bg-red-500/20 focus:opacity-100 group-hover:opacity-100">
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                        <Link to={`/devices/${d.id}`} aria-label={`Open ${d.name}`} className="flex h-8 w-8 items-center justify-center rounded text-[var(--text-tertiary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]">
+                          <ChevronRight size={15} />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <Section title="Fleet notes" className="mt-12">
+        <Facts items={[
+          ['Auto-registration', 'Devices appear when they send MQTT data'],
+          ['Manual add', 'Use Add Device above'],
+          ['Deep links', 'q and status are kept in the URL'],
+        ]} />
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Tag>MQTT fleet</Tag>
+          <Tag tone="accent">{online} online</Tag>
+          {offline > 0 && <Tag tone="alert">{offline} offline</Tag>}
         </div>
-      )}
+      </Section>
+
       <ConfirmDialog
         open={pendingDeleteId !== null}
         title={t('confirm.deleteTitle', 'Delete this item?')}

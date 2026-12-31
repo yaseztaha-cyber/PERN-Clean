@@ -13,6 +13,7 @@ const { withAuditLabel } = require('../middleware/audit-logger');
 const { sendError } = require('../middleware/error-handler');
 const { validate, z } = require('../middleware/validate');
 const { resolveOrgScope } = require('../middleware/tenant');
+const { describeRule } = require('../services/w7-workflows');
 const limiter = rateLimiter(60000, 40);
 const coreWriteLimiter = rateLimiter(60000, 60);
 
@@ -76,7 +77,10 @@ router.get('/rules', async (req, res) => {
     // Rows saved through the HTML-escaping request sanitizer hold '&gt;'
     // instead of '>'; normalize on read so clients (and the engine contract)
     // always see the canonical operator.
-    res.json(rules.map(r => ({ ...r, operator: alertEngine.normalizeOperator(r.operator) })));
+    res.json(rules.map(r => ({
+      ...r, operator: alertEngine.normalizeOperator(r.operator),
+      description: describeRule({ sensor: r.sensor, operator: alertEngine.normalizeOperator(r.operator), threshold: r.threshold, threshold_max: r.threshold_max }).plain,
+    })));
   } catch (err) { sendError(res, err, 503); }
 });
 
@@ -197,9 +201,23 @@ router.get('/history', async (req, res) => {
   } catch (err) { sendError(res, err, 503); }
 });
 
+async function alertInScope(req, id) {
+  const scope = readScopeOrg(req);
+  if (!scope || !db.pool) return true; // global scope or no DB: existing behaviour
+  try {
+    const r = await db.pool.query(
+      `SELECT id FROM alert_history WHERE id=$1 AND (organization_id=$2 OR (organization_id IS NULL AND device_id IN (SELECT id FROM devices WHERE organization_id=$2)))`,
+      [id, scope]);
+    return r.rows.length > 0;
+  } catch { return false; }
+}
+
 router.post('/history/:id/acknowledge', limiter, validate(alertIdParamSchema, 'params'), validate(acknowledgeSchema), async (req, res) => {
   try {
-    const acked = await db.acknowledgeAlertHistory(req.params.id, req.userId || 'unknown');
+    if (!(await alertInScope(req, req.params.id))) {
+      return sendError(res, Object.assign(new Error('Alert not found'), { code: 'NOT_FOUND' }), 404);
+    }
+    const acked = await db.acknowledgeAlertHistory(req.params.id, req.user?.sub ?? req.userId ?? 'unknown');
     if (!acked) {
       return sendError(res, Object.assign(new Error('Alert not found'), { code: 'NOT_FOUND' }), 404);
     }

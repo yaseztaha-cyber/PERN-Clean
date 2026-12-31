@@ -153,7 +153,24 @@ describe('CORS policy', () => {
 describe('SQL interpolation audit', () => {
   // Reviewed fragments: static identifiers, whitelisted identifiers, numeric
   // coercions and placeholder indexes. A value is never interpolated.
-  const REVIEWED = /^(days|where|idx|paramIdx|table|column|scope|VERSION_COLUMNS|COLUMNS|params\.length|check\.table|archive|sets\.join\([^)]*\)|conditions\.join\([^)]*\)|where\.join\([^)]*\))$/;
+  // Narrow additions (Subagent 8, reviewed against the actual templates in
+  // services/environmental-analytics.js):
+  //   TS_EXPR        module constant: to_char(COALESCE(observed_at, timestamp), …)
+  //   MAX_SERIES_ROWS module constant number (50000) used as a LIMIT bound
+  //   where.length ? 'WHERE ' + where.join(' AND ') : ''
+  //                  where[] only ever holds static clauses and `$<n>` indexes
+  //                  derived from params.length; every value is a bound param.
+  //   orgFilter      module-local either '' or a static
+  //                  "AND field_id IN (SELECT … = $<n>)" fragment; the org value
+  //                  itself is always a bound parameter (agri-processing-queue.js).
+  //   toChar('…')    source-trust.js helper wrapping a hard-coded SQL expression
+  //                  literal at the call site (string literal only, never request
+  //                  data) → to_char(<literal>, 'YYYY-MM-DD"T"HH24:MI:SS'). The
+  //                  pattern requires a quoted literal argument with no interpolation.
+  //   n, n+1 … n+8  positional placeholder indexes derived solely from
+  //                  params.length in services/w7-workflows.js; every value is
+  //                  a bound parameter, never request text in the SQL string.
+  const REVIEWED = /^(days|where|idx|paramIdx|table|column|scope|VERSION_COLUMNS|COLUMNS|params\.length|check\.table|archive|sets\.join\([^)]*\)|conditions\.join\([^)]*\)|where\.join\([^)]*\)|TS_EXPR|MAX_SERIES_ROWS|orgFilter|toChar\('[^']*'\)|n(\+[1-9])?|where\.length \? 'WHERE ' \+ where\.join\(' AND '\) : '')$/;
 
   it('never interpolates request data into SQL', () => {
     for (const file of sourceFiles(BACKEND_ROOT)) {

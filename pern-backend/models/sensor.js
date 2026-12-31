@@ -69,13 +69,19 @@ async function getRecentReadings(limit = 50) {
   }
 }
 
-async function getReadingsByDateRange(from, to, device, limit = 500) {
+async function getReadingsByDateRange(from, to, device, limit = 500, orgId = null) {
   const conditions = [];
   const params = [];
   let idx = 1;
   if (from) { conditions.push(`created_at >= $${idx++}`); params.push(new Date(from)); }
   if (to) { conditions.push(`created_at <= $${idx++}`); params.push(new Date(to)); }
   if (device) { conditions.push(`device_id = $${idx++}`); params.push(device); }
+  // Tenant scoping for report/export callers: readings inherit the org of the
+  // device that produced them (legacy rows have no org column of their own).
+  if (orgId) {
+    conditions.push(`device_id IN (SELECT id FROM devices WHERE organization_id = $${idx++})`);
+    params.push(orgId);
+  }
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   try {
     const result = await pool.query(

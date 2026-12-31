@@ -7,6 +7,7 @@ import { Download } from 'lucide-react';
 import { exportTimeSeriesCSV, exportTimeSeriesExcel, type TimeSeriesRow } from '../lib/export-utils';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChartGrid, ChartTooltip, CHART_CURSOR, CHART_TICK } from '../components/charts';
+import { PageIntro, ContinueTo } from '../components/ux1/PageIntro';
 
 type RangeKey = '24h' | '7d' | '30d';
 const RANGE_MS: Record<RangeKey, number> = { '24h': 86400000, '7d': 604800000, '30d': 2592000000 };
@@ -17,10 +18,12 @@ export default function HistoryPage() {
   const [timeRange, setTimeRange] = useState<RangeKey>('24h');
   const [rows, setRows] = useState<Array<{ ehi: number; category?: string; recordedAt: string }>>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     const from = new Date(Date.now() - RANGE_MS[timeRange]).toISOString();
     setLoading(true);
+    setLoadFailed(false);
     apiClient.getEHIHistory(selectedDevice?.id, from).then(raw => {
       const mapped = (Array.isArray(raw) ? raw : []).map((r: any) => ({
         ehi: Number(r.ehi ?? r.ehiValue ?? 0),
@@ -28,7 +31,7 @@ export default function HistoryPage() {
         recordedAt: r.recordedAt || r.recorded_at || new Date().toISOString(),
       }));
       setRows(mapped);
-    }).catch(() => setRows([])).finally(() => setLoading(false));
+    }).catch(() => { setRows([]); setLoadFailed(true); }).finally(() => setLoading(false));
   }, [selectedDevice?.id, timeRange]);
 
   const chartData = rows.map((r, i) => ({
@@ -66,7 +69,13 @@ export default function HistoryPage() {
         }
       />
 
-      <div className="flex justify-between items-center mb-6">
+      <PageIntro
+        question={t('history.intro.question', 'How has the environment changed over time?')}
+        detail={t('history.intro.detail', 'This chart shows only stored EHI readings for the selected device and range. An empty chart means no stored readings were returned — it does not mean conditions were good.')}
+        next={[{ label: t('history.intro.nextSensors', 'Open Live Sensors'), to: '/sensors' }, { label: t('history.intro.nextObservatory', 'Open Observatory'), to: '/observatory' }]}
+      />
+
+      <div className="flex justify-between items-center mb-6 mt-4">
         <div className="flex bg-[var(--surface)] rounded-[var(--radius-sm)] p-1">
           {(['24h', '7d', '30d'] as const).map(range => (
             <button key={range} onClick={() => setTimeRange(range)}
@@ -95,6 +104,10 @@ export default function HistoryPage() {
               </LineChart>
             </ResponsiveContainer>
           </div>
+        ) : loadFailed ? (
+          <div className="h-80 flex items-center justify-center text-center text-[var(--text-disabled)] text-sm px-6">
+            {t('history.loadFailed', 'History could not be loaded from the server — this is not the same as “no readings”. Check Data Sources, then return here.')}
+          </div>
         ) : (
           <div className="h-80 flex items-center justify-center text-center text-[var(--text-disabled)] text-sm px-6">
             {t('history.emptyState', 'No EHI history for this range. Start Live Mode to accumulate readings.')}
@@ -107,6 +120,12 @@ export default function HistoryPage() {
           {t('history.description', 'This view shows real Environmental Health Index readings queried from PostgreSQL with server-side date filtering.')}
         </p>
       </Card>
+
+      <ContinueTo steps={[
+        { label: t('history.continue.sensors', 'Live Sensors'), to: '/sensors' },
+        { label: t('history.continue.observatory', 'Observatory'), to: '/observatory' },
+        { label: t('history.continue.sources', 'Data Sources'), to: '/data-sources' },
+      ]} />
     </div>
   );
 }

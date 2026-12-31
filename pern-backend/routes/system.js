@@ -32,7 +32,9 @@ router.get('/api/health', async (req, res) => {
     mqtt: mqttClient && mqttClient.connected,
     db: dbStatus,
     timestamp: Date.now(),
-    persistence: 'enabled'
+    // Honest: the process always persists somewhere, but only a live
+    // PostgreSQL pool is durable storage; the fallback is per-process memory.
+    persistence: db.isAvailable() ? 'postgres' : 'in-memory'
   });
 });
 

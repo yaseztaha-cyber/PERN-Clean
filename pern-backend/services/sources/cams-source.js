@@ -15,6 +15,16 @@ function _apiKey() {
   return process.env.CAMS_API_KEY || '';
 }
 
+function configStatus() {
+  return _apiKey()
+    ? { configured: true, apiKeyEnv: 'CAMS_API_KEY' }
+    : {
+      configured: false,
+      apiKeyEnv: 'CAMS_API_KEY',
+      reason: 'CAMS_API_KEY is not set; live CAMS ADS requests cannot be made',
+    };
+}
+
 function _authHeader() {
   return `Basic ${Buffer.from(_apiKey()).toString('base64')}`;
 }
@@ -114,14 +124,24 @@ async function _pollJob(jobId, maxTries = 20) {
 async function fetchByLocation(lat, lng) {
   if (!_apiKey()) {
     logger.debug('[CAMS] No API key, using simulated data');
-    return { latitude: lat, longitude: lng, ..._normalize(_simulate(lat, lng)) };
+    return {
+      latitude: lat,
+      longitude: lng,
+      ..._normalize(_simulate(lat, lng)),
+      simulation_reason: 'CAMS_API_KEY is not set',
+    };
   }
   try {
     const payload = await _submitAndPoll(lat, lng);
     return { latitude: lat, longitude: lng, ...payload };
   } catch (err) {
     logger.warn('[CAMS] fetchByLocation failed, falling back to simulation', { error: err.message });
-    return { latitude: lat, longitude: lng, ..._normalize(_simulate(lat, lng)) };
+    return {
+      latitude: lat,
+      longitude: lng,
+      ..._normalize(_simulate(lat, lng)),
+      simulation_reason: err.message,
+    };
   }
 }
 
@@ -133,6 +153,7 @@ module.exports = {
   id: 'cams',
   baseTrust: 0.85,
   frequencyMinutes: 60,
+  configStatus,
   isConfigured: () => Boolean(_apiKey()),
   fetchByLocation,
 };

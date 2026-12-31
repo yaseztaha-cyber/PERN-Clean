@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { PageHeader, Card, Pill, LiveBadge, ProgressRing } from '../components/ui';
+import { Pill, LiveBadge, ProgressRing } from '../components/ui';
+import { PageBar, Section, Facts, Tag, EmptyNote } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
 import { apiClient } from '../lib/api-client';
 import { useI18n } from '../lib/i18n';
-import { CheckCircle2, AlertTriangle, XCircle, Server } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, XCircle, Server, RefreshCw } from 'lucide-react';
 
 interface ServiceStatus {
   name: string;
@@ -15,6 +17,7 @@ export default function SystemStatus() {
   const { t } = useI18n();
   const [services, setServices] = useState<ServiceStatus[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checking, setChecking] = useState(false);
 
   const statusKeys: Record<string, string> = {
     healthy: 'settings.status.healthy',
@@ -23,6 +26,7 @@ export default function SystemStatus() {
   };
 
   const checkServices = useCallback(async () => {
+    setChecking(true);
     const results: ServiceStatus[] = [];
 
     const probe = async <T,>(fn: () => Promise<T>) => {
@@ -70,6 +74,7 @@ export default function SystemStatus() {
 
     setServices(results);
     setLoading(false);
+    setChecking(false);
   }, [t]);
 
   useEffect(() => {
@@ -82,50 +87,74 @@ export default function SystemStatus() {
   const allHealthy = services.length > 0 && healthy === services.length;
   const healthPercent = services.length > 0 ? Math.round((healthy / services.length) * 100) : 0;
   const tone = (s: string): 'emerald' | 'amber' | 'rose' => s === 'healthy' ? 'emerald' : s === 'degraded' ? 'amber' : 'rose';
-  const icon = (s: string) => s === 'healthy' ? <CheckCircle2 size={20} className="text-[var(--emerald)]" /> : s === 'degraded' ? <AlertTriangle size={20} className="text-[var(--amber)]" /> : <XCircle size={20} className="text-[var(--rose)]" />;
+  const icon = (s: string) => s === 'healthy' ? <CheckCircle2 size={18} className="text-[var(--emerald)]" /> : s === 'degraded' ? <AlertTriangle size={18} className="text-[var(--amber)]" /> : <XCircle size={18} className="text-[var(--rose)]" />;
 
   return (
-    <div className="max-w-[1000px] mx-auto">
-      <PageHeader
+    <div className="mx-auto max-w-[1100px]">
+      <PageBar
+        eyebrow="System"
         title={t('systemStatus.title', 'System Status')}
-        subtitle={t('systemStatus.subtitle', 'Live health checks across all services')}
-        right={<LiveBadge on={allHealthy} label={allHealthy ? t('systemStatus.badge.healthy', 'HEALTHY') : services.length ? t('systemStatus.badge.monitoring', 'MONITORING') : t('systemStatus.badge.idle', 'IDLE')} />}
+        context={
+          <>
+            <span>{t('systemStatus.subtitle', 'Live health checks across all services')}</span>
+            <LiveBadge on={allHealthy} label={allHealthy ? t('systemStatus.badge.healthy', 'HEALTHY') : services.length ? t('systemStatus.badge.monitoring', 'MONITORING') : t('systemStatus.badge.idle', 'IDLE')} />
+          </>
+        }
+        actions={<button className="btn btn-sm" onClick={checkServices} disabled={checking}><RefreshCw size={13} className={checking ? 'animate-spin' : ''} /> {checking ? 'Checking…' : 'Check again'}</button>}
+      />
+      <PageIntro
+        question="Is the platform healthy right now?"
+        detail="Check service health, connectivity, and runtime status here. If a data view looks empty, confirm the relevant service is up before troubleshooting the page itself."
+        next={[{ label: 'View data sources', to: '/data-sources' }, { label: 'Open devices', to: '/devices' }, { label: 'Settings', to: '/settings' }]}
       />
 
       {loading ? (
-        <Card hover={false} className="text-center py-12 text-[var(--text-tertiary)]">{t('systemStatus.checking', 'Checking services…')}</Card>
+        <div className="mt-6"><EmptyNote title={t('systemStatus.checking', 'Checking services…')}>Probing the backend, broker, database and protocol adapters.</EmptyNote></div>
       ) : (
         <>
-          <Card hover={false} className="mb-5 flex items-center gap-4">
+          <div className="mt-6 flex flex-wrap items-center gap-5 border-b border-[var(--border)] pb-5">
             <ProgressRing value={healthPercent} size={48} strokeWidth={4} accent={allHealthy ? 'emerald' : 'amber'} />
-            <div className="flex items-center gap-3">
-              <Server size={20} className="text-[var(--emerald)]" />
-              <div>
-                <div className="font-semibold">{t('systemStatus.servicesHealthy', '{healthy}/{total} services healthy', { healthy, total: services.length })}</div>
-                <div className="text-xs text-[var(--text-tertiary)] mt-0.5">{t('systemStatus.overallHealth', 'Overall system health')}</div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
+                {allHealthy ? 'All services are responding' : `${services.length - healthy} service${services.length - healthy === 1 ? '' : 's'} need attention`}
+              </div>
+              <div className="mt-0.5 text-sm text-[var(--text-tertiary)]">
+                {t('systemStatus.servicesHealthy', '{healthy}/{total} services healthy', { healthy, total: services.length })} · {t('systemStatus.overallHealth', 'Overall system health')}
               </div>
             </div>
-            <div className="ml-auto">
-              <Pill tone={allHealthy ? 'emerald' : 'amber'}>{allHealthy ? t('systemStatus.allOperational', 'All operational') : t('systemStatus.partialDegradation', 'Partial degradation')}</Pill>
-            </div>
-          </Card>
-          <div className="grid md:grid-cols-2 gap-3 grid-entrance">
-            {services.map((svc, i) => (
-              <Card key={i} className="flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                  {icon(svc.status)}
-                  <div>
-                    <div className="font-medium">{svc.name}</div>
-                    <div className="text-xs text-[var(--text-tertiary)]">{svc.details}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  {svc.latency !== null && <span className="text-xs font-mono text-[var(--text-tertiary)]">{svc.latency}ms</span>}
-                  <Pill tone={tone(svc.status)}>{t(statusKeys[svc.status] ?? svc.status, svc.status)}</Pill>
-                </div>
-              </Card>
-            ))}
+            <Pill tone={allHealthy ? 'emerald' : 'amber'}>{allHealthy ? t('systemStatus.allOperational', 'All operational') : t('systemStatus.partialDegradation', 'Partial degradation')}</Pill>
           </div>
+
+          <Section title="Services" desc="Probed every 15 seconds from this browser. Latency is measured on the request, not on the service.">
+            <ul className="border-t border-[var(--border)]">
+              {services.map((svc, i) => (
+                <li key={i} className="grid items-center gap-x-6 gap-y-1 border-b border-[var(--border)] py-3 md:grid-cols-[minmax(0,1fr)_140px_110px]">
+                  <span className="flex min-w-0 items-center gap-3">
+                    {icon(svc.status)}
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm text-[var(--text-primary)]">{svc.name}</span>
+                      <span className="block truncate text-xs text-[var(--text-tertiary)]">{svc.details}</span>
+                    </span>
+                  </span>
+                  <span className="num text-xs text-[var(--text-tertiary)] md:text-end">{svc.latency !== null ? `${svc.latency} ms` : '—'}</span>
+                  <span className="md:justify-self-end"><Pill tone={tone(svc.status)}>{t(statusKeys[svc.status] ?? svc.status, svc.status)}</Pill></span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section title="Readings">
+            <Facts items={[
+              ['Healthy', healthy],
+              ['Degraded', services.filter(s => s.status === 'degraded').length],
+              ['Down', services.filter(s => s.status === 'down').length],
+              ['Probe interval', '15 s'],
+            ]} />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Tag tone={allHealthy ? 'accent' : 'amber'}>{allHealthy ? 'all operational' : 'partial degradation'}</Tag>
+              <Tag>ntfy is backend-push only</Tag>
+            </div>
+          </Section>
         </>
       )}
     </div>

@@ -130,6 +130,7 @@ describe('actuator command gate', () => {
   });
 
   it('operator passes the role gate (honest offline message, not auth failure)', async () => {
+    vi.spyOn(db, 'getDevice').mockResolvedValue({ id: 'd1', organization_id: 'org-a' });
     const res = await request(authedApp(actuatorsRouter, '/api/actuators', 'operator'))
       .post('/api/actuators/command')
       .send({ deviceId: 'd1', actuator: 'fan', command: 'on' });

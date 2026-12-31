@@ -1,0 +1,306 @@
+{
+  "experiment": "w1_multivar_pm10",
+  "generated_at": "2026-12-28T00:51:02.064474+00:00",
+  "status": "experimental - not registered, not promoted",
+  "task": {
+    "target_column": "pm10",
+    "horizon_days": 1,
+    "target": "next-day daily pm10 (origin-day features)"
+  },
+  "leakage_guards": [
+    "Target is value(d+1); every feature is origin-day or trailing (lags/rolling) or target-calendar.",
+    "Shipped next-day 'target' column of the source CSVs is dropped at frame build.",
+    "Splits are per-site chronological row quantiles (60/20/20); never random.",
+    "Normals, rho and the MASE denominator are fitted on train slices only.",
+    "Candidate selection uses calibration RMSE only; the locked test is scored once.",
+    "real_history_5y is NASA POWER (MERRA-2 reanalysis, 0.5 deg grid), not station observations."
+  ],
+  "config": {
+    "freq": "D",
+    "season": 7,
+    "lag_steps": [
+      1,
+      7
+    ],
+    "roll_steps": [
+      7
+    ],
+    "roll_min_periods": 3,
+    "aux_cols": [
+      "temperature",
+      "humidity",
+      "wind_speed"
+    ],
+    "split_by": "rows"
+  },
+  "split": {
+    "n_train": 1024,
+    "n_calib": 384,
+    "n_test": 368,
+    "dropped_missing_feature_rows": 112,
+    "train_origin_max": "2026-06-22 00:00:00",
+    "calib_origin_min": "2026-06-23 00:00:00",
+    "calib_origin_max": "2026-07-16 00:00:00",
+    "test_origin_min": "2026-07-17 00:00:00",
+    "test_origin_max": "2026-08-08 00:00:00",
+    "feature_columns": [
+      "y_origin",
+      "lag1",
+      "lag7",
+      "roll7",
+      "anomaly_origin",
+      "clim_target",
+      "sin_doy_t",
+      "cos_doy_t",
+      "sin_doy_o",
+      "cos_doy_o",
+      "lat",
+      "lon",
+      "origin_temperature",
+      "origin_humidity",
+      "origin_wind_speed"
+    ],
+    "mase_denominator": 21.225,
+    "mase_season_steps": 7,
+    "freq": "D",
+    "steps_per_day": 1.0,
+    "split_by": "rows",
+    "lag_steps": [
+      1,
+      7
+    ],
+    "roll_steps": [
+      7
+    ],
+    "roll_min_periods": 3,
+    "rho_anomaly_train": 0.0391
+  },
+  "models": {
+    "persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 384,
+        "mae": 27.7278,
+        "rmse": 36.7028,
+        "bias": -0.9827,
+        "mase": 1.3064,
+        "r2": -0.1382
+      },
+      "test": {
+        "n": 368,
+        "mae": 23.0179,
+        "rmse": 30.1089,
+        "bias": 1.7034,
+        "mase": 1.0845,
+        "r2": -0.2134
+      },
+      "test_interval": {
+        "coverage": 0.9429,
+        "mean_width": 123.5399,
+        "qhat_calib": 61.77
+      }
+    },
+    "seasonal_naive": {
+      "kind": "baseline",
+      "calib": {
+        "n": 384,
+        "mae": 24.6195,
+        "rmse": 32.1332,
+        "bias": -7.7479,
+        "mase": 1.1599,
+        "r2": 0.1275
+      },
+      "test": {
+        "n": 368,
+        "mae": 19.3583,
+        "rmse": 25.8517,
+        "bias": 3.3411,
+        "mase": 0.9121,
+        "r2": 0.1055
+      },
+      "test_interval": {
+        "coverage": 0.9538,
+        "mean_width": 106.6812,
+        "qhat_calib": 53.3406
+      }
+    },
+    "climatology": {
+      "kind": "baseline",
+      "calib": {
+        "n": 384,
+        "mae": 28.0836,
+        "rmse": 38.7093,
+        "bias": -22.0008,
+        "mase": 1.3231,
+        "r2": -0.2661
+      },
+      "test": {
+        "n": 368,
+        "mae": 21.0833,
+        "rmse": 28.2641,
+        "bias": -1.9974,
+        "mase": 0.9933,
+        "r2": -0.0693
+      },
+      "test_interval": {
+        "coverage": 0.9647,
+        "mean_width": 126.7493,
+        "qhat_calib": 63.3747
+      }
+    },
+    "anomaly_persistence": {
+      "kind": "baseline",
+      "calib": {
+        "n": 384,
+        "mae": 402.58,
+        "rmse": 665.3718,
+        "bias": 221.617,
+        "mase": 18.9673,
+        "r2": -373.0808
+      },
+      "test": {
+        "n": 368,
+        "mae": 4077.9889,
+        "rmse": 5763.6211,
+        "bias": 2473.1455,
+        "mase": 192.1316,
+        "r2": -44463.839
+      },
+      "test_interval": {
+        "coverage": 0.2201,
+        "mean_width": 2161.9083,
+        "qhat_calib": 1080.9541
+      }
+    },
+    "ridge": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 384,
+        "mae": 384.9795,
+        "rmse": 642.159,
+        "bias": 204.2393,
+        "mase": 18.138,
+        "r2": -347.4349
+      },
+      "test": {
+        "n": 368,
+        "mae": 4116.0172,
+        "rmse": 5836.402,
+        "bias": 2509.4857,
+        "mase": 193.9233,
+        "r2": -45593.9015
+      },
+      "test_interval": {
+        "coverage": 0.2011,
+        "mean_width": 2078.2069,
+        "qhat_calib": 1039.1034
+      }
+    },
+    "random_forest": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 384,
+        "mae": 26.4922,
+        "rmse": 37.169,
+        "bias": -18.9117,
+        "mase": 1.2482,
+        "r2": -0.1673
+      },
+      "test": {
+        "n": 368,
+        "mae": 21.7749,
+        "rmse": 29.7589,
+        "bias": -3.4758,
+        "mase": 1.0259,
+        "r2": -0.1854
+      },
+      "test_interval": {
+        "coverage": 0.9429,
+        "mean_width": 116.5283,
+        "qhat_calib": 58.2642
+      }
+    },
+    "hist_gb": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 384,
+        "mae": 28.308,
+        "rmse": 39.9204,
+        "bias": -18.5661,
+        "mase": 1.3337,
+        "r2": -0.3466
+      },
+      "test": {
+        "n": 368,
+        "mae": 24.2157,
+        "rmse": 32.0001,
+        "bias": -0.9673,
+        "mase": 1.1409,
+        "r2": -0.3707
+      },
+      "test_interval": {
+        "coverage": 0.9592,
+        "mean_width": 133.195,
+        "qhat_calib": 66.5975
+      }
+    },
+    "lightgbm": {
+      "kind": "candidate_train_only_metrics_as_selected",
+      "calib": {
+        "n": 384,
+        "mae": 28.7255,
+        "rmse": 40.6917,
+        "bias": -19.7838,
+        "mase": 1.3534,
+        "r2": -0.3991
+      },
+      "test": {
+        "n": 368,
+        "mae": 24.3863,
+        "rmse": 32.3759,
+        "bias": -2.689,
+        "mase": 1.1489,
+        "r2": -0.403
+      },
+      "test_interval": {
+        "coverage": 0.962,
+        "mean_width": 136.098,
+        "qhat_calib": 68.049
+      }
+    }
+  },
+  "selected_by_calib_rmse": "random_forest",
+  "selected_refit_test": {
+    "n": 368,
+    "mae": 20.8737,
+    "rmse": 26.6456,
+    "bias": 10.7315,
+    "mase": 0.9835,
+    "r2": 0.0497,
+    "interval_coverage": 0.9701,
+    "interval_mean_width": 116.5284
+  },
+  "best_baseline_on_locked_test": {
+    "model": "seasonal_naive",
+    "test": {
+      "n": 368,
+      "mae": 19.3583,
+      "rmse": 25.8517,
+      "bias": 3.3411,
+      "mase": 0.9121,
+      "r2": 0.1055
+    }
+  },
+  "best_candidate_on_locked_test": {
+    "model": "random_forest",
+    "test": {
+      "n": 368,
+      "mae": 21.7749,
+      "rmse": 29.7589,
+      "bias": -3.4758,
+      "mase": 1.0259,
+      "r2": -0.1854
+    }
+  },
+  "note": null
+}

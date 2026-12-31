@@ -139,7 +139,7 @@ export default function FirmwarePage() {
     <div className="max-w-[1200px] mx-auto">
       <PageHeader
         title={t('firmware.title', 'Firmware Management')}
-        subtitle={t('firmware.subtitle', 'OTA updates • Version tracking • Release management')}
+        subtitle={t('firmware.subtitleHonest', 'Version tracking • Release records (pushing updates to physical devices is not implemented in this build)')}
         right={
           <>
             <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">

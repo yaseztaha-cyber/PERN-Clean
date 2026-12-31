@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { apiClient } from '../lib/api-client';
 import { SENSOR_TYPES } from '../lib/constants';
-import { PageHeader, Pill, Card } from '../components/ui';
+import { Pill } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 import ProvenanceBadge from '../components/ProvenanceBadge';
 import { showToast } from '../components/Toast';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -64,8 +65,22 @@ export default function DeviceDetailPage() {
     }
   };
 
-  if (loading) return <Card className="max-w-[900px] mx-auto mt-8 text-center py-16 text-[var(--text-disabled)]">{t('deviceDetail.loading', 'Loading...')}</Card>;
-  if (!device) return <Card className="max-w-[900px] mx-auto mt-8 text-center py-16">{t('deviceDetail.notFound', 'Device not found')}</Card>;
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-[1100px]">
+        <PageBar eyebrow="Monitoring" title={t('deviceDetail.loading', 'Loading...')} context={<span>{deviceId}</span>} />
+        <Panel className="mt-6 py-16 text-center text-sm text-[var(--text-tertiary)]">{t('deviceDetail.loading', 'Loading...')}</Panel>
+      </div>
+    );
+  }
+  if (!device) {
+    return (
+      <div className="mx-auto max-w-[1100px]">
+        <PageBar eyebrow="Monitoring" title={t('deviceDetail.notFound', 'Device not found')} context={<span>{deviceId}</span>} />
+        <div className="mt-6"><EmptyNote title={t('deviceDetail.notFound', 'Device not found')} action={<button className="btn btn-sm" onClick={() => navigate('/devices')}>{t('deviceDetail.back', 'Back to Devices')}</button>} /></div>
+      </div>
+    );
+  }
 
   const timeSince = (dateStr: string) => {
     const ms = Date.now() - new Date(dateStr).getTime();
@@ -75,187 +90,180 @@ export default function DeviceDetailPage() {
     return t('deviceDetail.timeDaysAgo', '{n}d ago', { n: Math.floor(ms / 86400000) });
   };
 
+  const inputCls = 'h-[34px] w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]';
+
   return (
-    <div className="max-w-[900px] mx-auto">
-      <button onClick={() => navigate('/devices')} aria-label={t('deviceDetail.back', 'Back to Devices')} className="flex items-center gap-2 text-sm text-[var(--text-disabled)] hover:text-[var(--text-primary)] mb-4">
+    <div className="mx-auto max-w-[1100px]">
+      <button onClick={() => navigate('/devices')} aria-label={t('deviceDetail.back', 'Back to Devices')} className="mb-3 flex items-center gap-2 text-sm text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
         <ArrowLeft size={14} /> {t('deviceDetail.back', 'Back to Devices')}
       </button>
 
-      <PageHeader
+      <PageBar
+        eyebrow="Monitoring"
         title={device.name || device.id}
-        subtitle={device.type}
-        right={
-          <div className="flex items-center gap-2">
+        context={
+          <>
+            <span className="font-mono text-xs">{device.id}</span>
+            <span aria-hidden>·</span>
+            <span>{device.type}</span>
             <Pill tone={device.status === 'online' ? 'emerald' : device.status === 'warning' ? 'amber' : 'rose'}>
               <Wifi size={12} /> {t('deviceDetail.status.' + device.status, device.status)}
             </Pill>
-            <button onClick={() => setEditing(!editing)} aria-label={t('deviceDetail.editAria', 'Edit device')} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-[var(--radius-sm)] hover:bg-[var(--surface)] text-[var(--text-secondary)]">
+          </>
+        }
+        actions={
+          <>
+            <button onClick={() => setEditing(!editing)} aria-label={t('deviceDetail.editAria', 'Edit device')} className="icon-btn" aria-pressed={editing}>
               <Settings size={16} aria-hidden="true" />
             </button>
-            <button onClick={() => setConfirmDelete(true)} aria-label={t('deviceDetail.deleteAria', 'Delete device')} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-[var(--radius-sm)] hover:bg-red-500/20 text-red-400">
+            <button onClick={() => setConfirmDelete(true)} aria-label={t('deviceDetail.deleteAria', 'Delete device')} className="icon-btn text-[var(--rose)] hover:bg-red-500/20">
               <Trash2 size={16} aria-hidden="true" />
             </button>
-          </div>
+          </>
         }
       />
 
-      {editing ? (
-        <Card className="mb-6">
-          <div className="font-semibold mb-3">{t('deviceDetail.editTitle', 'Edit Device')}</div>
-          <div className="flex gap-3 items-end">
-            <div className="flex-1">
-              <label htmlFor="device-edit-name" className="block text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.nameLabel', 'Name')}</label>
-              <input id="device-edit-name" name="deviceName" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm" />
+      {editing && (
+        <Panel className="mt-6">
+          <div className="mb-3 text-sm font-semibold">{t('deviceDetail.editTitle', 'Edit Device')}</div>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_160px_auto]">
+            <div>
+              <label htmlFor="device-edit-name" className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.nameLabel', 'Name')}</label>
+              <input id="device-edit-name" name="deviceName" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className={inputCls} />
             </div>
-            <div className="flex-1">
-              <label htmlFor="device-edit-type" className="block text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.typeLabel', 'Type')}</label>
-              <input id="device-edit-type" name="deviceType" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm" />
+            <div>
+              <label htmlFor="device-edit-type" className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.typeLabel', 'Type')}</label>
+              <input id="device-edit-type" name="deviceType" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={inputCls} />
             </div>
-            <div className="flex-1">
-              <label htmlFor="device-edit-status" className="block text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.statusLabel', 'Status')}</label>
-              <select id="device-edit-status" name="deviceStatus" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}
-                className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm">
+            <div>
+              <label htmlFor="device-edit-status" className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.statusLabel', 'Status')}</label>
+              <select id="device-edit-status" name="deviceStatus" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} className={inputCls}>
                 <option value="online">{t('deviceDetail.status.online', 'Online')}</option>
                 <option value="warning">{t('deviceDetail.status.warning', 'Warning')}</option>
                 <option value="offline">{t('deviceDetail.status.offline', 'Offline')}</option>
               </select>
             </div>
-            <button onClick={handleSave} className="px-4 py-2 rounded-[var(--radius-sm)] bg-[var(--emerald)] text-white text-sm font-medium">{t('deviceDetail.save', 'Save')}</button>
+            <button onClick={handleSave} className="btn btn-primary btn-sm">{t('deviceDetail.save', 'Save')}</button>
           </div>
-        </Card>
-      ) : null}
+        </Panel>
+      )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {[
-          { label: t('deviceDetail.statDeviceId', 'Device ID'), value: device.id, icon: <Cpu size={14} /> },
-          { label: t('deviceDetail.statType', 'Type'), value: device.type, icon: <Cpu size={14} /> },
-          { label: t('deviceDetail.statStatus', 'Status'), value: device.status, icon: <Wifi size={14} /> },
-          { label: t('deviceDetail.statLastSeen', 'Last Seen'), value: timeSince(device.last_seen), icon: <Clock size={14} /> },
-        ].map(({ label, value, icon }) => (
-          <Card key={label}>
-            <div className="flex items-center gap-2 text-[var(--text-disabled)] text-[10px] uppercase mb-1">{icon} {label}</div>
-            <div className="font-semibold text-sm">{value}</div>
-          </Card>
-        ))}
+      <div className="mt-6">
+        <Facts items={[
+          [<span key="l1" className="inline-flex items-center gap-1.5"><Cpu size={12} />{t('deviceDetail.statDeviceId', 'Device ID')}</span>, device.id],
+          [<span key="l2" className="inline-flex items-center gap-1.5"><Cpu size={12} />{t('deviceDetail.statType', 'Type')}</span>, device.type],
+          [<span key="l3" className="inline-flex items-center gap-1.5"><Wifi size={12} />{t('deviceDetail.statStatus', 'Status')}</span>, device.status],
+          [<span key="l4" className="inline-flex items-center gap-1.5"><Clock size={12} />{t('deviceDetail.statLastSeen', 'Last Seen')}</span>, timeSince(device.last_seen)],
+        ]} />
       </div>
 
       {healthStatus && (
-        <Card className="mb-6">
-          <div className="flex items-center gap-2 font-semibold mb-3">
-            <Activity size={14} /> {t('deviceDetail.healthStatus', 'Health Status')}
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <div>
-              <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.connection', 'Connection')}</div>
-              <Pill tone={healthStatus.connection?.state === 'ONLINE' ? 'emerald' : healthStatus.connection?.state === 'OFFLINE' ? 'rose' : 'amber'}>
-                {healthStatus.connection?.state || 'UNKNOWN'}
-              </Pill>
-              {healthStatus.connection?.secondsSinceLastSeen != null && (
-                <div className="text-[10px] text-[var(--text-tertiary)] mt-1">
-                  {healthStatus.connection.secondsSinceLastSeen}s ago
-                </div>
-              )}
+        <Section title={<span className="flex items-center gap-2"><Activity size={14} /> {t('deviceDetail.healthStatus', 'Health Status')}</span>} actions={<Tag tone={healthStatus.overall?.state === 'ONLINE' || healthStatus.overall?.state === 'HEALTHY' ? 'accent' : 'amber'}>{healthStatus.overall?.state || 'UNKNOWN'}</Tag>}>
+          <Panel>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.connection', 'Connection')}</div>
+                <Pill tone={healthStatus.connection?.state === 'ONLINE' ? 'emerald' : healthStatus.connection?.state === 'OFFLINE' ? 'rose' : 'amber'}>
+                  {healthStatus.connection?.state || 'UNKNOWN'}
+                </Pill>
+                {healthStatus.connection?.secondsSinceLastSeen != null && (
+                  <div className="mt-1 text-[10px] text-[var(--text-tertiary)]">{healthStatus.connection.secondsSinceLastSeen}s ago</div>
+                )}
+              </div>
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.measurementHealth', 'Measurement Health')}</div>
+                <Pill tone={healthStatus.measurementHealth?.state === 'HEALTHY' ? 'emerald' : healthStatus.measurementHealth?.state === 'DEGRADED' ? 'amber' : 'rose'}>
+                  {healthStatus.measurementHealth?.state || 'UNKNOWN'}
+                </Pill>
+              </div>
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.administrative', 'Administrative')}</div>
+                <Pill tone={healthStatus.administrative?.state === 'ACTIVE' ? 'emerald' : 'amber'}>
+                  {healthStatus.administrative?.state || 'ACTIVE'}
+                </Pill>
+              </div>
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{t('deviceDetail.overall', 'Overall')}</div>
+                <Pill tone={healthStatus.overall?.state === 'ONLINE' || healthStatus.overall?.state === 'HEALTHY' ? 'emerald' : healthStatus.overall?.state === 'DEGRADED' ? 'amber' : 'rose'}>
+                  {healthStatus.overall?.state || 'UNKNOWN'}
+                </Pill>
+              </div>
             </div>
-            <div>
-              <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.measurementHealth', 'Measurement Health')}</div>
-              <Pill tone={healthStatus.measurementHealth?.state === 'HEALTHY' ? 'emerald' : healthStatus.measurementHealth?.state === 'DEGRADED' ? 'amber' : 'rose'}>
-                {healthStatus.measurementHealth?.state || 'UNKNOWN'}
-              </Pill>
+            {healthStatus.measurementHealth?.reasons?.length > 0 && (
+              <div className="mt-3 space-y-1">
+                {healthStatus.measurementHealth.reasons.map((r: any, i: number) => (
+                  <div key={i} className="flex items-start gap-2 text-xs text-[var(--amber)]">
+                    <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                    <span>{r.message || r.code}</span>
+                    {r.invalidCount != null && (
+                      <span className="text-[var(--text-tertiary)]">({r.invalidCount} invalid / {r.validCount} valid, {Math.round((r.invalidRatio || 0) * 100)}%)</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="mt-3 text-[11px] text-[var(--text-tertiary)]">
+              {t('deviceDetail.dataSufficiency', 'Data sufficiency')}: {healthStatus.dataSufficiency || 'UNKNOWN'} · {t('deviceDetail.evaluatedAt', 'Evaluated')}: {healthStatus.evaluatedAt ? new Date(healthStatus.evaluatedAt).toLocaleString() : '—'}
             </div>
-            <div>
-              <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.administrative', 'Administrative')}</div>
-              <Pill tone={healthStatus.administrative?.state === 'ACTIVE' ? 'emerald' : 'amber'}>
-                {healthStatus.administrative?.state || 'ACTIVE'}
-              </Pill>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={async () => {
+                  if (!deviceId) return;
+                  try {
+                    await apiClient.updateDeviceStatus(deviceId, 'maintenance', 'Manual maintenance');
+                    const hs = await apiClient.getDeviceHealthStatus(deviceId).catch(() => null);
+                    setHealthStatus(hs);
+                    showToast(t('deviceDetail.maintenanceSet', 'Device set to maintenance'), 'success');
+                  } catch (err) {
+                    showToast(t('deviceDetail.statusFailed', 'Failed to update status'), 'error');
+                  }
+                }}
+                className="btn btn-sm bg-[var(--amber-dim)] text-[var(--amber)] hover:bg-[var(--amber)]/20"
+              >
+                {t('deviceDetail.setMaintenance', 'Set Maintenance')}
+              </button>
+              <button
+                onClick={async () => {
+                  if (!deviceId) return;
+                  try {
+                    await apiClient.updateDeviceStatus(deviceId, 'active');
+                    const hs = await apiClient.getDeviceHealthStatus(deviceId).catch(() => null);
+                    setHealthStatus(hs);
+                    showToast(t('deviceDetail.activeSet', 'Device set to active'), 'success');
+                  } catch (err) {
+                    showToast(t('deviceDetail.statusFailed', 'Failed to update status'), 'error');
+                  }
+                }}
+                className="btn btn-sm bg-[var(--emerald-dim)] text-[var(--emerald)] hover:bg-[var(--emerald)]/20"
+              >
+                {t('deviceDetail.setActive', 'Set Active')}
+              </button>
             </div>
-            <div>
-              <div className="text-[10px] text-[var(--text-disabled)] uppercase mb-1">{t('deviceDetail.overall', 'Overall')}</div>
-              <Pill tone={healthStatus.overall?.state === 'ONLINE' || healthStatus.overall?.state === 'HEALTHY' ? 'emerald' : healthStatus.overall?.state === 'DEGRADED' ? 'amber' : 'rose'}>
-                {healthStatus.overall?.state || 'UNKNOWN'}
-              </Pill>
-            </div>
-          </div>
-          {healthStatus.measurementHealth?.reasons?.length > 0 && (
-            <div className="space-y-1 mb-3">
-              {healthStatus.measurementHealth.reasons.map((r: any, i: number) => (
-                <div key={i} className="text-xs text-[var(--amber)] flex items-start gap-2">
-                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                  <span>{r.message || r.code}</span>
-                  {r.invalidCount != null && (
-                    <span className="text-[var(--text-disabled)]">
-                      ({r.invalidCount} invalid / {r.validCount} valid, {Math.round((r.invalidRatio || 0) * 100)}%)
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="text-[10px] text-[var(--text-disabled)]">
-            {t('deviceDetail.dataSufficiency', 'Data sufficiency')}: {healthStatus.dataSufficiency || 'UNKNOWN'} · 
-            {t('deviceDetail.evaluatedAt', 'Evaluated')}: {healthStatus.evaluatedAt ? new Date(healthStatus.evaluatedAt).toLocaleString() : '—'}
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              onClick={async () => {
-                if (!deviceId) return;
-                try {
-                  await apiClient.updateDeviceStatus(deviceId, 'maintenance', 'Manual maintenance');
-                  const hs = await apiClient.getDeviceHealthStatus(deviceId).catch(() => null);
-                  setHealthStatus(hs);
-                  showToast(t('deviceDetail.maintenanceSet', 'Device set to maintenance'), 'success');
-                } catch (err) {
-                  showToast(t('deviceDetail.statusFailed', 'Failed to update status'), 'error');
-                }
-              }}
-              className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--amber-dim)] text-[var(--amber)] text-xs font-medium hover:bg-[var(--amber)]/20 transition-colors"
-            >
-              {t('deviceDetail.setMaintenance', 'Set Maintenance')}
-            </button>
-            <button
-              onClick={async () => {
-                if (!deviceId) return;
-                try {
-                  await apiClient.updateDeviceStatus(deviceId, 'active');
-                  const hs = await apiClient.getDeviceHealthStatus(deviceId).catch(() => null);
-                  setHealthStatus(hs);
-                  showToast(t('deviceDetail.activeSet', 'Device set to active'), 'success');
-                } catch (err) {
-                  showToast(t('deviceDetail.statusFailed', 'Failed to update status'), 'error');
-                }
-              }}
-              className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--emerald-dim)] text-[var(--emerald)] text-xs font-medium hover:bg-[var(--emerald)]/20 transition-colors"
-            >
-              {t('deviceDetail.setActive', 'Set Active')}
-            </button>
-          </div>
-        </Card>
+          </Panel>
+        </Section>
       )}
 
       {metadata && (
-        <Card className="mb-6">
-          <div className="flex items-center gap-2 font-semibold mb-3"><MapPin size={14} /> {t('deviceDetail.metadata', 'Metadata')}</div>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            {metadata.location_lat && <div><span className="text-[var(--text-disabled)]">{t('deviceDetail.latLabel', 'Lat:')}</span> {metadata.location_lat}</div>}
-            {metadata.location_lng && <div><span className="text-[var(--text-disabled)]">{t('deviceDetail.lngLabel', 'Lng:')}</span> {metadata.location_lng}</div>}
-            {metadata.firmware_version && <div><span className="text-[var(--text-disabled)]">{t('deviceDetail.firmwareLabel', 'Firmware:')}</span> {metadata.firmware_version}</div>}
-            {metadata.source_type && <div><span className="text-[var(--text-disabled)]">{t('deviceDetail.sourceTypeLabel', 'Source Type:')}</span> {metadata.source_type}</div>}
-            {metadata.installed_at && <div><span className="text-[var(--text-disabled)]">{t('deviceDetail.installedAtLabel', 'Installed:')}</span> {new Date(metadata.installed_at).toLocaleDateString()}</div>}
-            {metadata.owner_org && metadata.owner_org !== 'default' && <div><span className="text-[var(--text-disabled)]">{t('deviceDetail.ownerOrgLabel', 'Organization:')}</span> {metadata.owner_org}</div>}
-            {metadata.description && <div className="col-span-2"><span className="text-[var(--text-disabled)]">{t('deviceDetail.descriptionLabel', 'Description:')}</span> {metadata.description}</div>}
-          </div>
-        </Card>
+        <Section title={<span className="flex items-center gap-2"><MapPin size={14} /> {t('deviceDetail.metadata', 'Metadata')}</span>}>
+          <Facts items={[
+            metadata.location_lat ? [t('deviceDetail.latLabel', 'Lat:'), metadata.location_lat] : null,
+            metadata.location_lng ? [t('deviceDetail.lngLabel', 'Lng:'), metadata.location_lng] : null,
+            metadata.firmware_version ? [t('deviceDetail.firmwareLabel', 'Firmware:'), metadata.firmware_version] : null,
+            metadata.source_type ? [t('deviceDetail.sourceTypeLabel', 'Source Type:'), metadata.source_type] : null,
+            metadata.installed_at ? [t('deviceDetail.installedAtLabel', 'Installed:'), new Date(metadata.installed_at).toLocaleDateString()] : null,
+            metadata.owner_org && metadata.owner_org !== 'default' ? [t('deviceDetail.ownerOrgLabel', 'Organization:'), metadata.owner_org] : null,
+            metadata.description ? [t('deviceDetail.descriptionLabel', 'Description:'), metadata.description] : null,
+          ]} />
+        </Section>
       )}
 
-      <Card>
-        <div className="font-semibold mb-3">{t('deviceDetail.recentReadings', 'Recent Readings ({count})', { count: readings.length })}</div>
+      <Section title={t('deviceDetail.recentReadings', 'Recent Readings ({count})', { count: readings.length })} desc="Most recent 50 stored readings, newest first.">
         {readings.length === 0 ? (
-          <div className="text-[var(--text-disabled)] text-sm py-4 text-center">{t('deviceDetail.noReadings', 'No readings recorded yet')}</div>
+          <EmptyNote title={t('deviceDetail.noReadings', 'No readings recorded yet')} />
         ) : (
-          <div className="max-h-[400px] overflow-y-auto space-y-2">
+          <div className="max-h-[420px] overflow-y-auto">
             {readings.slice(0, 50).map((r) => (
-              <div key={`${r.recordedAt || r.recorded_at}-${r.id || r.index || Math.random()}`} className="flex items-center justify-between gap-2 py-2 px-3 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs">
+              <div key={`${r.recordedAt || r.recorded_at}-${r.id || r.index || Math.random()}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] py-2 text-xs">
                 <span className="text-[var(--text-secondary)]">{new Date(r.recordedAt || r.recorded_at).toLocaleString()}</span>
                 <ProvenanceBadge value={r.provenance} source={r.source} />
                 <span className="font-mono text-[var(--text-secondary)]">
@@ -270,7 +278,8 @@ export default function DeviceDetailPage() {
             ))}
           </div>
         )}
-      </Card>
+      </Section>
+
       <ConfirmDialog
         open={confirmDelete}
         title={t('confirm.deleteTitle', 'Delete this item?')}

@@ -1,0 +1,61 @@
+﻿Agriculture.tsx	get(/agriculture/fields); post(/agriculture/fields); fetch(/api/wapor/mapsets); fetch(/api/field-sensors/devices)	80	11	19	MapContainer,TileLayer,GeoJSON,Marker	recharts,LineChart	window.location.hash,URLSearchParams	role	LoadingState,error &&,loading &&
+AI.tsx	get(/ai-tools/stats); get(/v3/compliance/trends)	18	5	1		recharts,BarChart			error &&,loading &&
+Alerts.tsx		25	6	15		recharts,BarChart,PieChart	useSearchParams,URLSearchParams		
+Analytics.tsx	get(/v3/compliance/trends)	6	4	0		recharts,LineChart,BarChart,RadarChart	useSearchParams,URLSearchParams		Skeleton,ErrorState
+ApiConsole.tsx		8	0	1		recharts,PieChart			error &&
+AuthCallback.tsx		0	2	0					
+Automation.tsx		8	5	7					EmptyState
+BenchmarkResults.tsx		12	2	6		recharts,LineChart,BarChart			LoadingState,EmptyState,error &&,loading &&
+Chatbot.tsx	fetch(/api/chatbot/stream)	11	4	2				useAuth,role	error &&
+CompareVirtualSensors.tsx		5	0	2					EmptyState
+Compliance.tsx	get(/v3/compliance/stats); get(/v3/compliance/trends)	10	3	0		recharts,BarChart		role	
+ConnectionTest.tsx		3	0	0					
+Dashboard.tsx	get(/v3/compliance/stats); get(/v3/wind/forecast)	8	3	0		recharts,LineChart,BarChart			
+DataSources.tsx	get(/v3/ingestion/sources?active=true); get(/v3/ingestion/stats); get(/v3/ingestion/readings?limit=20); post(/v3/ingestion/scan)	6	2	0		recharts,LineChart,BarChart,PieChart			
+DeviceConnection.tsx		25	9	15					EmptyState,error &&
+DeviceDetail.tsx		9	2	3			useParams		
+DeviceHealthDashboard.tsx		11	4	1		recharts,LineChart,AreaChart,Sparkline			LoadingState
+DeviceHub.tsx		2	0	0					
+DeviceLifecycle.tsx		3	2	0		recharts,LineChart			
+Devices.tsx		9	2	3			useSearchParams,URLSearchParams		ErrorState
+DeviceSetupGuide.tsx		4	0	0					
+DigitalTwin.tsx		5	3	1		recharts,BarChart,AreaChart		role	
+EnvironmentalAtlas.tsx	get(/atlas/layers); get(/devices/locations/all); get(/atlas/fields)	26	6	3	MapContainer,TileLayer,GeoJSON,ImageOverlay,WmsOverlay,Marker		window.location.hash,URLSearchParams	role	LoadingState,error &&,loading &&
+Explorer.tsx	get(/environmental/latest); get(/atlas/fields); get(/atlas/layers)	15	4	1	MapContainer,TileLayer,WmsOverlay,Marker				error &&
+Firmware.tsx		8	2	3					LoadingState,EmptyState
+ForgotPassword.tsx		4	0	1					
+GlobalSensorsV3.tsx	fetch(/api/v3/virtual-sensors); fetch(/api/v3/virtual-sensors/coverage); fetch(/api/v3/virtual-sensors/schedule)	6	4	0	MapContainer,TileLayer,Marker	recharts,BarChart,PieChart			loading &&
+History.tsx		4	2	0		recharts,LineChart			EmptyState
+Knowledge.tsx		8	0	2					EmptyState,error &&,loading &&
+KnowledgeHub.tsx		2	0	0					
+Login.tsx		9	3	2	Marker			useAuth,role	loading &&
+Map.tsx	get(/v3/compliance/trends)	9	3	0	MapContainer,TileLayer,Marker				
+MapsWeatherHub.tsx		2	0	0					
+MonitorHub.tsx		2	0	0					
+NotificationsCenter.tsx		11	2	3				useAuth	
+Observatory.tsx	get(/environmental/sources); get(/environmental/latest)	6	2	0					LoadingState,error &&,loading &&
+PlumeMap.tsx		8	4	3	MapContainer,TileLayer,Marker				loading &&
+Predictions.tsx		4	4	0		recharts,BarChart,ComposedChart		useAuth	LoadingState
+ProtocolStatus.tsx	get(/protocols/status)	5	2	0					EmptyState
+RealDataValidation.tsx		4	0	1					EmptyState
+RealSensorMap.tsx		6	2	0	MapContainer,TileLayer,Marker				LoadingState
+References.tsx		5	0	1					
+Register.tsx		8	0	4				role	
+Reports.tsx	get(/v3/compliance/stats); get(/v3/compliance/trends); get(/v3/wind/forecast)	7	2	0		BarChart			
+Research.tsx		6	2	3		recharts,BarChart,ComposedChart			LoadingState,EmptyState
+ResearchWorkbench.tsx	assessSensorHealth(sensor-1); runBenchmark(system)	23	2	6		recharts,LineChart,BarChart			LoadingState,EmptyState,error &&,loading &&
+ResetPassword.tsx		5	0	2			useSearchParams		
+Resources.tsx		3	0	0		recharts		role	
+RuleGenerator.tsx	post(/ai-tools/generate-rule); post(/automation/rules)	6	0	1					error &&
+SecurityAudit.tsx		6	3	0					
+SensorCalibration.tsx		8	3	4					
+Sensors.tsx		0	0	1					
+Settings.tsx		44	7	10		BarChart		useAuth,role	LoadingState,Skeleton,error &&
+Showcase.tsx		9	5	0		LineChart,Sparkline		role	LoadingState
+Support.tsx	get(/support/tickets); post(/support/ticket)	7	2	7				role	
+SystemStatus.tsx	get(/health); get(/live/status); get(/sensors)	4	2	0					
+TrustDashboard.tsx	fetch(/api/v3/trust/scores); fetch(/api/v3/trust/anomalies); fetch(/api/v3/trust/recalibrate)	5	2	0		recharts,BarChart			
+VerifyEmail.tsx		4	2	1			useSearchParams		
+VirtualSensors.tsx		7	2	2		recharts,ComposedChart			LoadingState
+Vulnerable.tsx		4	2	0				role	
+Weather.tsx	get(/v3/wind/forecast)	6	3	1		recharts,LineChart,BarChart			LoadingState,EmptyState

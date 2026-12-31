@@ -1,6 +1,8 @@
 """Security unit tests for Atlas raster storage containment."""
 import os
 
+import pytest
+
 from app.atlas.raster import (
     allowed_storage_root,
     database_url,
@@ -108,8 +110,9 @@ def test_database_url_quotes_stripped(tmp_path, monkeypatch):
     assert database_url(env_path=str(env_file)) == "postgresql://q@host:5432/q_db"
 
 
-def test_database_url_fallback_without_env_or_file(monkeypatch):
+def test_database_url_fails_closed_without_env_or_file(monkeypatch):
+    """SEC-8: no configuration must never fall back to the historical pern_db."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    url = database_url(env_path="does-not-exist")
-    assert url.startswith("postgresql://")
-    assert url.endswith("/pern_db")
+    monkeypatch.delenv("PERN_ALLOW_FOREIGN_DB", raising=False)
+    with pytest.raises(RuntimeError, match="No database configured"):
+        database_url(env_path="does-not-exist")

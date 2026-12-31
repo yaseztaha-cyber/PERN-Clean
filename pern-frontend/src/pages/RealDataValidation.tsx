@@ -13,11 +13,20 @@ export default function RealDataValidation() {
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
+  const pernPm25 = data.physical.pm25;
+  const hasPernPm25 = typeof pernPm25 === 'number' && Number.isFinite(pernPm25);
+
   const runValidation = async () => {
+    // Never compare a fabricated 0: without a measured PM2.5 there is
+    // nothing to validate. The button is disabled in that state too.
+    if (!hasPernPm25) {
+      showToast(t('dataValidation.noPernPm25', 'No measured PM2.5 reading to compare. Connect a device first.'), 'error');
+      return;
+    }
     setLoading(true);
     try {
       const report = await generateValidationReport({
-        pm25: data.physical.pm25 ?? 0,
+        pm25: pernPm25,
         city: city
       });
       setResults(report);

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { Zap, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { useI18n } from '../lib/i18n';
-import { Badge, Btn, PageHeader } from '../components/ui';
+import { Badge, Btn } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 
 interface GeneratedRule {
   name: string;
@@ -66,118 +66,144 @@ export default function RuleGenerator() {
     }
   };
 
+  const inputCls = 'w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--border-focus)] focus:outline-none';
+
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader
+    <div className="mx-auto max-w-[1100px]">
+      <PageBar
+        eyebrow="Automation"
         title={t('ruleGen.title', 'AI Rule Generator')}
-        subtitle={t('ruleGen.subtitle', 'Describe an automation rule in natural language and let AI convert it to a structured rule.')}
+        context={<span>{t('ruleGen.subtitle', 'Describe an automation rule in natural language and let AI convert it to a structured rule.')}</span>}
       />
 
-      {/* Input */}
-      <div className="p-5 rounded-[var(--radius-md)] bg-[var(--bg-1)] border border-[var(--border)]">
-        <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-          {t('ruleGen.describeRule', 'Describe your rule')}
-        </label>
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={t('ruleGen.inputPlaceholder', 'e.g. When PM2.5 exceeds 50 µg/m³, turn on the fan')}
-          className="w-full h-28 px-4 py-3 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-disabled)] focus:outline-none focus:border-[var(--emerald)] resize-none text-sm"
-        />
-        <Btn
-          variant="primary"
-          onClick={generate}
-          disabled={loading || input.length < 10}
-          loading={loading}
-          className="mt-3 flex items-center gap-2"
-        >
-          {loading ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />}
-          {loading ? t('ruleGen.generating', 'Generating...') : t('ruleGen.generateRule', 'Generate Rule')}
-        </Btn>
+      <div className="mt-6 grid gap-x-14 gap-y-9 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); generate(); }}>
+          <div>
+            <label htmlFor="rulegen-input" className="mb-1.5 block text-sm font-medium text-[var(--text-secondary)]">
+              {t('ruleGen.describeRule', 'Describe your rule')}
+            </label>
+            <textarea
+              id="rulegen-input"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={t('ruleGen.inputPlaceholder', 'e.g. When PM2.5 exceeds 50 µg/m³, turn on the fan')}
+              className={`${inputCls} h-28 resize-none py-3`}
+            />
+            <div className="mt-1 flex justify-between text-[11px] text-[var(--text-tertiary)]">
+              <span>Natural language, then reviewed before saving.</span>
+              <span className="num">{input.length}</span>
+            </div>
+          </div>
+
+          <Btn
+            variant="primary"
+            type="submit"
+            onClick={generate}
+            disabled={loading || input.length < 10}
+            loading={loading}
+            className="w-full"
+          >
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />}
+            {loading ? t('ruleGen.generating', 'Generating...') : t('ruleGen.generateRule', 'Generate Rule')}
+          </Btn>
+
+          <div className="border-t border-[var(--border)] pt-4">
+            <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+              {t('ruleGen.examples', 'Example prompts')}
+            </div>
+            <ul>
+              {examples.map((ex) => (
+                <li key={ex} className="border-b border-[var(--border)] last:border-0">
+                  <button
+                    type="button"
+                    onClick={() => setInput(ex)}
+                    className="w-full py-2 text-left text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--emerald)] rtl:text-right"
+                  >
+                    {ex}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </form>
+
+        <section aria-live="polite" className="min-w-0">
+          <h2 className="max-w-[30ch] text-[1.7rem] font-medium leading-tight text-[var(--text-primary)]">
+            {rule
+              ? rule.name
+              : error
+                ? t('ruleGen.previewFailed', 'The rule could not be generated')
+                : t('ruleGen.previewTitle', 'The structured rule will appear here')}
+          </h2>
+          <p className="mt-1.5 text-sm text-[var(--text-tertiary)]">
+            {rule
+              ? t('ruleGen.previewHint', 'Check the condition and action, then save it to Automation Rules.')
+              : t('ruleGen.previewIdle', 'Nothing is saved until you confirm. The generator reads your sentence; it does not run the rule.')}
+          </p>
+
+          {error && (
+            <div className="mt-5 flex items-start gap-3 rounded-[8px] border border-[var(--rose)]/20 bg-[var(--rose-dim)] p-4">
+              <AlertCircle size={18} className="mt-0.5 shrink-0 text-[var(--rose)]" />
+              <div className="text-sm text-[var(--rose)]">{error}</div>
+            </div>
+          )}
+
+          {rule && (
+            <div className="anim-fade mt-5">
+              <Facts items={[
+                [t('ruleGen.name', 'Name'), rule.name],
+                [t('ruleGen.condition', 'Condition'), <span key="c" className="font-mono">{rule.sensor} {rule.operator} {rule.threshold}</span>],
+                [t('ruleGen.action', 'Action'), <span key="a">{rule.action.actuator} → {rule.action.command} {t('ruleGen.onDevice', 'on {device}', { device: rule.action.device })}</span>],
+                [t('ruleGen.priority', 'Priority'), <Badge key="p" variant={rule.priority >= 7 ? 'error' : rule.priority >= 4 ? 'warning' : 'success'}>{rule.priority}/10</Badge>],
+                ['Enabled', rule.enabled ? 'Yes' : 'No'],
+              ]} />
+              <div className="mt-4 flex items-center gap-3">
+                {!saved ? (
+                  <Btn variant="primary" size="sm" onClick={saveRule}>
+                    <Zap size={14} /> {t('ruleGen.saveRule', 'Save Rule')}
+                  </Btn>
+                ) : (
+                  <Badge variant="success">
+                    <CheckCircle size={12} className="mr-1 rtl:ml-1" /> {t('ruleGen.saved', 'Saved to Automation Rules')}
+                  </Badge>
+                )}
+                {saved && <a href="#/automation" className="text-xs text-[var(--emerald)] hover:underline">Open Automation</a>}
+              </div>
+            </div>
+          )}
+
+          {!rule && !error && (
+            <div className="mt-6">
+              <EmptyNote title={t('ruleGen.emptyTitle', 'Ready when you are')}>
+                {t('ruleGen.emptyBody', 'Write a sentence or pick an example. The generated rule is shown with every field before it can be saved.')}
+              </EmptyNote>
+            </div>
+          )}
+
+          <Section title="How this works" className="mt-10">
+            <ol className="border-t border-[var(--border)]">
+              {[
+                ['Describe', 'You write the rule in plain language.'],
+                ['Generate', 'The AI tool returns a structured rule: sensor, operator, threshold and action.'],
+                ['Review', 'Every returned field is shown above. Nothing is executed.'],
+                ['Save', 'Saving posts the rule to Automation Rules, where it is evaluated.'],
+              ].map(([title, body], i) => (
+                <li key={title} className="flex gap-4 border-b border-[var(--border)] py-3">
+                  <span className="num w-6 shrink-0 text-sm text-[var(--text-tertiary)]">{i + 1}</span>
+                  <span>
+                    <span className="block text-sm text-[var(--text-primary)]">{title}</span>
+                    <span className="block text-sm text-[var(--text-tertiary)]">{body}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Tag tone="amber">reviewed before saving</Tag>
+              <Tag>no rule runs from this page</Tag>
+            </div>
+          </Section>
+        </section>
       </div>
-
-      {/* Examples */}
-      <div className="p-4 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--border)]">
-        <div className="text-xs font-medium text-[var(--text-tertiary)] uppercase tracking-wider mb-2">
-          {t('ruleGen.examples', 'Example prompts')}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {examples.map((ex) => (
-            <button
-              key={ex}
-              onClick={() => setInput(ex)}
-              className="text-xs px-3 py-1.5 rounded-full bg-[var(--bg-1)] border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--emerald)]/40 hover:text-[var(--emerald)] transition-colors text-left rtl:text-right"
-            >
-              {ex}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Error */}
-      {error && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-4 rounded-[var(--radius-sm)] bg-[var(--rose-dim)] border border-[var(--rose)]/20 flex items-start gap-3"
-        >
-          <AlertCircle size={18} className="text-[var(--rose)] mt-0.5 shrink-0" />
-          <div className="text-sm text-[var(--rose)]">{error}</div>
-        </motion.div>
-      )}
-
-      {/* Generated Rule */}
-      {rule && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-5 rounded-[var(--radius-md)] bg-[var(--bg-1)] border border-[var(--emerald)]/30"
-        >
-          <div className="flex items-center gap-2 mb-4">
-            <CheckCircle size={18} className="text-[var(--emerald)]" />
-            <span className="font-semibold text-sm">{t('ruleGen.generatedRule', 'Generated Rule')}</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-            <div>
-              <span className="text-[var(--text-tertiary)] text-xs">{t('ruleGen.name', 'Name')}</span>
-              <div className="font-medium">{rule.name}</div>
-            </div>
-            <div>
-              <span className="text-[var(--text-tertiary)] text-xs">{t('ruleGen.condition', 'Condition')}</span>
-              <div className="font-medium">
-                {rule.sensor} {rule.operator} {rule.threshold}
-              </div>
-            </div>
-            <div>
-              <span className="text-[var(--text-tertiary)] text-xs">{t('ruleGen.action', 'Action')}</span>
-              <div className="font-medium">
-                {rule.action.actuator} → {rule.action.command} {t('ruleGen.onDevice', 'on {device}', { device: rule.action.device })}
-              </div>
-            </div>
-            <div>
-              <span className="text-[var(--text-tertiary)] text-xs">{t('ruleGen.priority', 'Priority')}</span>
-              <div className="font-medium">
-                <Badge variant={rule.priority >= 7 ? 'error' : rule.priority >= 4 ? 'warning' : 'success'}>
-                  {rule.priority}/10
-                </Badge>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex gap-2 mt-4">
-            {!saved ? (
-              <Btn variant="primary" size="sm" onClick={saveRule} className="text-xs">
-                <Zap size={14} /> {t('ruleGen.saveRule', 'Save Rule')}
-              </Btn>
-            ) : (
-              <Badge variant="success">
-                <CheckCircle size={12} className="mr-1 rtl:ml-1" /> {t('ruleGen.saved', 'Saved to Automation Rules')}
-              </Badge>
-            )}
-          </div>
-        </motion.div>
-      )}
     </div>
   );
 }

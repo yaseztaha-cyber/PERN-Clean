@@ -6,7 +6,9 @@ import { useDevice } from '../lib/device-context';
 import { useI18n } from '../lib/i18n';
 import { apiClient } from '../lib/api-client';
 import { SENSOR_TYPES } from '../lib/constants';
-import { PageHeader, Card, Pill, Btn, StatCard } from '../components/ui';
+import { Card, Pill, Btn, StatCard } from '../components/ui';
+import { PageBar, TabBar, Facts } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
 import { ChartGrid, CHART_TICK, ChartTooltip } from '../components/charts';
 import {
   Search, SlidersHorizontal, Download, Save, Bell, BellRing, Trash2, Pencil,
@@ -334,45 +336,58 @@ export default function AlertsPage() {
 
   return (
     <div className="max-w-[1200px] mx-auto">
-      <PageHeader
+      <PageBar
+        eyebrow="Automation"
         title={t('alerts.title')}
-        subtitle={t('alerts.subtitle')}
-        right={
-          <div className="flex items-center gap-2">
+        context={
+          <>
+            <span>{t('alerts.subtitle')}</span>
             {noRealData ? <Pill tone="amber">{t('alerts.awaitingRealData', 'Awaiting real data')}</Pill> : undefined}
-            <button onClick={() => apiClient.downloadCSV(apiClient.exportAlertsCSV(), 'alerts.csv').catch(err => { console.warn('[Alerts] export error:', err); toast(err instanceof Error ? err.message : t('alerts.exportFailed', 'Export failed — no file was downloaded.'), 'error'); })} className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs flex items-center gap-1.5 border border-[var(--border)]" aria-label={t('alerts.button.exportAlerts', 'Export alerts')}><Download size={12} /> {t('alerts.button.export', 'Export')}</button>
-            <Btn variant="ghost" onClick={() => setShowThresholds(true)}>
+          </>
+        }
+        actions={
+          <>
+            <button onClick={() => apiClient.downloadCSV(apiClient.exportAlertsCSV(), 'alerts.csv').catch(err => { console.warn('[Alerts] export error:', err); toast(err instanceof Error ? err.message : t('alerts.exportFailed', 'Export failed — no file was downloaded.'), 'error'); })} className="btn btn-sm btn-ghost" aria-label={t('alerts.button.exportAlerts', 'Export alerts')}><Download size={12} /> {t('alerts.button.export', 'Export')}</button>
+            <Btn variant="ghost" size="sm" onClick={() => setShowThresholds(true)}>
               <SlidersHorizontal size={15} /> {t('alerts.button.thresholds', 'Thresholds')}
             </Btn>
-            <Link to="/alert-rules" className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs flex items-center gap-1.5 border border-[var(--border)] hover:border-[var(--emerald)] transition-colors">
+            <Link to="/automation" className="btn btn-sm btn-ghost">
               <ShieldAlert size={12} /> {t('nav.alertRules', 'Alert Rules')}
             </Link>
-            <Link to="/notifications" className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs flex items-center gap-1.5 border border-[var(--border)] hover:border-[var(--emerald)] transition-colors">
+            <Link to="/notifications" className="btn btn-sm btn-ghost">
               <Bell size={12} /> {t('nav.notifications', 'Notification Center')}
             </Link>
-          </div>
+          </>
+        }
+        tabs={
+          <TabBar
+            label="Alert views"
+            current={tab}
+            onSelect={(id) => handleTabChange(id as 'overview' | 'history' | 'rules')}
+            items={tabs.map(tb => ({ id: tb.id, label: tb.label }))}
+          />
         }
       />
-
-      {/* Tab Navigation */}
-      <div className="flex gap-1 mb-6 p-1 rounded-[var(--radius-md)] bg-white/[0.03] border border-white/[0.06] overflow-x-auto">
-        {tabs.map(tb => (
-          <Btn key={tb.id} onClick={() => handleTabChange(tb.id)} variant="ghost" size="sm" className={`whitespace-nowrap ${tab === tb.id ? '!bg-[var(--emerald)]/15 !text-[var(--emerald)]' : ''}`}>
-            <span className="flex items-center gap-1.5">{tb.icon}{tb.label}</span>
-          </Btn>
-        ))}
-      </div>
+      <PageIntro
+        question="What needs attention now, and what should happen next?"
+        detail="Start with unacknowledged alerts. Use History to confirm what fired and when, then acknowledge once handled. Use Rules to change what triggers future alerts, and Notification Center to control where alerts go."
+        next={[
+          { label: 'Manage notification routing', to: '/notifications' },
+          { label: 'Edit automation rules', to: '/automation' },
+          { label: 'Check affected devices', to: '/devices' },
+        ]}
+      />
 
       <div className="animate-fade-in">
         {tab === 'overview' && (
           <div className="space-y-6">
             {/* Key stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 grid-entrance">
-              <StatCard label={t('alerts.stat.totalAlerts', 'Total Alerts')} value={stats.total || alerts.length} accent="violet" icon={<Bell size={16} />} />
-              <StatCard label={t('alerts.stat.unacknowledged', 'Unacknowledged')} value={unacked} accent="rose" icon={<BellRing size={16} />} />
-              <StatCard label={t('alerts.stat.criticalHigh', 'Critical / High')} value={critCount} accent="amber" icon={<ShieldAlert size={16} />} />
-              <StatCard label={t('alerts.stat.ackRate', 'Ack Rate')} value={ackRate} unit="%" accent="emerald" trend={t('alerts.stat.ofAllAlerts', 'of all alerts')} icon={<Check size={16} />} />
-            </div>
+            <Facts items={[
+              [<span key="1" className="inline-flex items-center gap-1.5"><Bell size={12} />{t('alerts.stat.totalAlerts', 'Total Alerts')}</span>, stats.total || alerts.length],
+              [<span key="2" className="inline-flex items-center gap-1.5"><BellRing size={12} />{t('alerts.stat.unacknowledged', 'Unacknowledged')}</span>, unacked],
+              [<span key="3" className="inline-flex items-center gap-1.5"><ShieldAlert size={12} />{t('alerts.stat.criticalHigh', 'Critical / High')}</span>, critCount],
+              [<span key="4" className="inline-flex items-center gap-1.5"><Check size={12} />{t('alerts.stat.ackRate', 'Ack Rate')}</span>, <span key="v">{ackRate}% <span className="text-[var(--text-tertiary)]">{t('alerts.stat.ofAllAlerts', 'of all alerts')}</span></span>],
+            ]} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Alerts over time */}
@@ -661,32 +676,33 @@ function SectionTitleLike({ children }: { children: React.ReactNode }) {
 function AlertList({ alerts, onAck }: { alerts: Alert[]; onAck: (id: string | number) => void }) {
   const { t } = useI18n();
   return (
-    <div className="space-y-4">
+    <ul className="border-t border-[var(--border)]">
       {alerts.map(alert => (
-        <div key={String(alert.id)} className={`card flex justify-between items-center ${alert.acknowledged ? 'opacity-60' : ''}`}>
-          <div>
-            <div className="font-semibold flex items-center gap-3">
-              {alert.title}
-              <span className={`text-xs px-3 py-px rounded-full ${LEVEL_STYLE[alert.level] || LEVEL_STYLE.warning}`}>
-                {alert.level}
-              </span>
+        <li key={String(alert.id)} className={`grid gap-x-6 gap-y-1 border-b border-[var(--border)] py-3.5 md:grid-cols-[110px_minmax(0,1fr)_150px_120px] md:items-center ${alert.acknowledged ? 'opacity-60' : ''}`}>
+          <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-px text-xs font-semibold ${LEVEL_STYLE[alert.level] || LEVEL_STYLE.warning}`}>
+            {alert.level}
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+              <span className="truncate">{alert.title}</span>
               {alert.source === 'live' && <Pill tone="emerald">{t('alerts.liveBadge', 'Live')}</Pill>}
-            </div>
-            <div className="text-sm text-[var(--text-tertiary)] mt-1">{alert.detail}</div>
-            {alert.deviceId && <div className="text-[10px] text-[var(--text-disabled)] mt-0.5">{t('alerts.devicePrefix', 'device: ')}{alert.deviceId}</div>}
-          </div>
-          <div className="flex items-center gap-4 text-sm">
-            <div className="text-[var(--text-tertiary)] font-mono">{alert.time}</div>
-            {!alert.acknowledged && (
-              <button onClick={() => onAck(alert.id)} className="px-4 py-1 bg-[var(--emerald)] rounded-[var(--radius-sm)] text-xs">
+            </span>
+            <span className="mt-0.5 block text-sm text-[var(--text-tertiary)]">{alert.detail}</span>
+            {alert.deviceId && <span className="mt-0.5 block text-[10px] text-[var(--text-tertiary)]">{t('alerts.devicePrefix', 'device: ')}{alert.deviceId}</span>}
+          </span>
+          <span className="font-mono text-xs text-[var(--text-tertiary)]">{alert.time}</span>
+          <span className="md:justify-self-end">
+            {!alert.acknowledged ? (
+              <button onClick={() => onAck(alert.id)} className="btn btn-primary btn-sm">
                 {t('alerts.button.acknowledge', 'Acknowledge')}
               </button>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--emerald)]"><Check size={12} />{t('alerts.status.acknowledged', 'Acknowledged')}</span>
             )}
-            {alert.acknowledged && <div className="text-[var(--emerald)] text-xs">{t('alerts.status.acknowledged', 'Acknowledged')}</div>}
-          </div>
-        </div>
+          </span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 

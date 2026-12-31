@@ -131,7 +131,7 @@ export default function MapPage() {
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 mr-2 text-xs text-[var(--text-tertiary)]">
               <Layers size={12} />
-              <Toggle checked={showCompliance} onChange={setShowCompliance} label={t('map.complianceToggle', 'Compliance')} />
+              <Toggle checked={showCompliance} onChange={setShowCompliance} label={t('map.complianceToggle', 'Online status')} />
               <Toggle checked={showHeat} onChange={setShowHeat} label={t('map.heatToggle', 'Heat')} />
             </div>
             {loading ? <Pill tone="slate">{t('common.loading', 'Loading...')}</Pill> : <Pill tone="emerald">{t('map.onlineCount', '{count} online', { count: onlineCount })}</Pill>}
@@ -190,7 +190,7 @@ export default function MapPage() {
                     />
                   </Fragment>
                 ))}
-                {/* Compliance overlay (example circles) */}
+                {/* Dashed overlay: device online/offline status only — NOT a compliance score (see Compliance Overview card for scores) */}
                 {showCompliance && locations.filter(l => l.hasCoordinates).map(loc => (
                   <Circle
                     key={`comp-${loc.id}`}
@@ -206,7 +206,7 @@ export default function MapPage() {
                   />
                 ))}
                 {/* Heat overlay using PM2.5 values */}
-                {showHeat && locations.filter(l => l.hasCoordinates && l.latestReading?.pm25).map(loc => {
+                {showHeat && locations.filter(l => l.hasCoordinates && typeof l.latestReading?.pm25 === 'number').map(loc => {
                   const pm25 = loc.latestReading!.pm25 as number;
                   const radius = 15000 + pm25 * 300;
                   const opacity = Math.min(0.3, pm25 / 200);

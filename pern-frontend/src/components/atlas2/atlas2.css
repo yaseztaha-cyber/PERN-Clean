@@ -1,0 +1,92 @@
+/**
+ * Atlas 2.0 page shell.
+ * ---------------------------------------------------------------------------
+ * The authenticated app layout (App.tsx) renders a 52px Topbar, an optional
+ * LiveStatusBar and <main class="p-4 md:p-6 lg:p-8"> around routes. The
+ * default shell therefore sizes the map to the remaining viewport with a
+ * conservative chrome offset and a sensible minimum height.
+ *
+ * Orchestrator mount QA can tune the offset via the --atlas2-chrome custom
+ * property (set it on .atlas2-shell or an ancestor), or mount Atlas2 in a
+ * chrome-less route and pass `flush` (position:fixed inset:0).
+ */
+
+.atlas2-shell {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - var(--atlas2-chrome, 118px));
+  min-height: 440px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--ds-line, rgba(148, 163, 184, 0.24));
+  background: #0b1220;
+  isolation: isolate;
+}
+
+@media (min-width: 768px) {
+  .atlas2-shell {
+    height: calc(100dvh - var(--atlas2-chrome, 132px));
+  }
+}
+
+@media (min-width: 1024px) {
+  .atlas2-shell {
+    height: calc(100dvh - var(--atlas2-chrome, 152px));
+  }
+}
+
+/* Chrome-less mount: the page owns the whole viewport (standalone route). */
+.atlas2-shell.atlas2-shell--flush {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  height: 100dvh;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+}
+
+.atlas2-shell .maplibregl-map {
+  font-family: inherit;
+  outline: none;
+}
+
+.atlas2-shell .maplibregl-ctrl-attrib {
+  background: rgba(9, 15, 30, 0.72) !important;
+  border-radius: 6px 0 0 0;
+}
+
+.atlas2-shell .maplibregl-ctrl-attrib,
+.atlas2-shell .maplibregl-ctrl-attrib a {
+  color: #c7d5e8;
+}
+
+.atlas2-hud-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.atlas2-hud-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.atlas2-hud-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 999px;
+}
+
+@keyframes atlas2-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.atlas2-spinner {
+  animation: atlas2-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas2-spinner {
+    animation: none;
+  }
+}

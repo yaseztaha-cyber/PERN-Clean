@@ -6,6 +6,17 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { sendError } = require('../middleware/error-handler');
+const { resolveOrgScope } = require('../middleware/tenant');
+
+// Tenant scope for exports: req.orgId is resolved server-side by
+// middleware/tenant.js. Admin and the loopback demo identity may export across
+// organizations; everyone else is confined to their own org (null = no
+// filtering, which only happens for a global tenant or when the router is
+// mounted without tenant middleware, e.g. in a unit test).
+function readScopeOrg(req) {
+  if (!req.orgId) return null;
+  return resolveOrgScope(req).maySelectOrg ? null : req.orgId;
+}
 
 /**
  * CSV cell — quotes every field and neutralises formula injection: values
@@ -25,7 +36,7 @@ router.get('/readings/csv', async (req, res) => {
     const from = req.query.from || null;
     const to = req.query.to || null;
 
-    const rows = await db.getReadingsByDateRange(from, to, device, limit);
+    const rows = await db.getReadingsByDateRange(from, to, device, limit, readScopeOrg(req));
 
     if (rows.length === 0) {
       // F-12/F-16: never serve a headers-only file as if it were an export —
@@ -62,7 +73,7 @@ router.get('/readings/csv', async (req, res) => {
 router.get('/alerts/csv', async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 200, 2000);
-    const rows = await db.getAlertHistory({ limit });
+    const rows = await db.getAlertHistory({ limit, orgId: readScopeOrg(req) });
 
     if (rows.length === 0) {
       // F-12/F-16: honest empty-state — a 200 headers-only file must not be

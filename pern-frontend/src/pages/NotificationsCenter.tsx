@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useI18n } from '../lib/i18n';
 import { useAuth } from '../lib/auth-context';
 import { apiClient } from '../lib/api-client';
-import { PageHeader, Card, Pill, Btn, Toggle } from '../components/ui';
+import { Pill, Btn, Toggle } from '../components/ui';
+import { PageBar, TabBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
 import { showToast } from '../components/Toast';
 import {
   Bell, BellRing, Mail, MessageSquare, Smartphone, Radio, Send, Trash2, Clock, Check, X, RefreshCw,
@@ -129,234 +131,174 @@ export default function NotificationsCenter() {
     }
   };
 
-  const tabs = [
-    { id: 'channels' as const, label: t('notifications.tab.channels'), icon: <Radio size={13} /> },
-    { id: 'preferences' as const, label: t('notifications.tab.preferences'), icon: <BellRing size={13} /> },
-    { id: 'history' as const, label: t('notifications.tab.history'), icon: <Clock size={13} /> },
-  ];
+  const inputCls = 'h-[34px] w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]';
 
   return (
-    <div className="max-w-[1200px] mx-auto">
-      <PageHeader
+    <div className="mx-auto max-w-[1000px]">
+      <PageBar
+        eyebrow="Automation"
         title={t('notifications.title')}
-        subtitle={t('notifications.subtitle')}
-        right={
-          <button onClick={() => { loadStatus(); loadHistory(); loadPrefs(); }} className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] text-xs flex items-center gap-1.5 border border-[var(--border)]" aria-label={t('notifications.refresh', 'Refresh')}>
-            <RefreshCw size={12} /> {t('notifications.refresh', 'Refresh')}
-          </button>
+        context={<><span>{t('notifications.subtitle')}</span><span aria-hidden>·</span><span className="num">{configuredCount}/{ALL_CHANNELS.length} channels</span></>}
+        actions={<button onClick={() => { loadStatus(); loadHistory(); loadPrefs(); }} className="btn btn-sm btn-ghost" aria-label={t('notifications.refresh', 'Refresh')}><RefreshCw size={12} /> {t('notifications.refresh', 'Refresh')}</button>}
+        tabs={
+          <TabBar
+            label={t('notifications.title')}
+            current={tab}
+            onSelect={(id) => setTab(id as 'channels' | 'preferences' | 'history')}
+            items={[
+              { id: 'channels', label: <span className="inline-flex items-center gap-1.5"><Radio size={13} />{t('notifications.tab.channels')}</span> },
+              { id: 'preferences', label: <span className="inline-flex items-center gap-1.5"><BellRing size={13} />{t('notifications.tab.preferences')}</span>, count: prefs.length },
+              { id: 'history', label: <span className="inline-flex items-center gap-1.5"><Clock size={13} />{t('notifications.tab.history')}</span>, count: history.length },
+            ]}
+          />
         }
       />
+      <PageIntro
+        question="How are alerts delivered, and who gets notified?"
+        detail="Review notification history and delivery behavior here. If alerts fire but nobody sees them, fix routing here; if alerts don't fire, check Rules."
+        next={[{ label: 'Review alerts', to: '/alerts' }, { label: 'Edit rules', to: '/automation' }, { label: 'Notification settings', to: '/settings' }]}
+      />
 
-      <div className="flex gap-1 mb-6 p-1 rounded-[var(--radius-md)] bg-white/[0.03] border border-white/[0.06] overflow-x-auto">
-        {tabs.map(tb => (
-          <Btn key={tb.id} onClick={() => setTab(tb.id)} variant="ghost" size="sm" className={`whitespace-nowrap ${tab === tb.id ? '!bg-[var(--emerald)]/15 !text-[var(--emerald)]' : ''}`}>
-            <span className="flex items-center gap-1.5">{tb.icon}{tb.label}</span>
-          </Btn>
-        ))}
-      </div>
-
-      <div className="animate-fade-in">
+      <div className="mt-5">
         {tab === 'channels' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 grid-entrance">
-              <StatCardLite label={t('notifications.stat.channels', 'Channels')} value={`${configuredCount}/${ALL_CHANNELS.length}`} accent="violet" icon={<Radio size={16} />} />
-              <StatCardLite label={t('notifications.clients')} value={clients} accent="emerald" icon={<Bell size={16} />} />
-              <StatCardLite label={t('notifications.tab.preferences')} value={prefs.length} accent="amber" icon={<BellRing size={16} />} />
-              <StatCardLite label={t('notifications.tab.history')} value={history.length} accent="cyan" icon={<Clock size={16} />} />
-            </div>
+          <>
+            <Facts items={[
+              [t('notifications.stat.channels', 'Channels'), `${configuredCount}/${ALL_CHANNELS.length}`],
+              [t('notifications.clients'), clients],
+              [t('notifications.tab.preferences'), prefs.length],
+              [t('notifications.tab.history'), history.length],
+            ]} />
 
-            <Card hover={false}>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <Section title="Delivery channels" desc="What the backend can actually send through. Configured is reported by the service, not assumed." className="mt-8">
+              <ul className="border-t border-[var(--border)]">
                 {ALL_CHANNELS.map(channel => {
                   const meta = CHANNEL_META[channel];
                   const cfg = channels[channel] || { configured: false };
                   return (
-                    <div key={channel} className={`rounded-[var(--radius-md)] p-4 border transition-colors ${cfg.configured ? 'border-[var(--emerald-glow)] bg-[var(--emerald-dim)]/10' : 'border-[var(--border)] bg-white/[0.02]'}`}>
-                      <div className="flex items-center gap-3">
-                        <span className={`p-2.5 rounded-[var(--radius-sm)] ${cfg.configured ? 'bg-[var(--emerald-dim)] text-[var(--emerald)]' : 'bg-white/[0.05] text-[var(--text-disabled)]'}`}>
-                          {meta.icon}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold">{t(meta.labelKey)}</div>
-                          <div className="text-[10px] font-mono text-[var(--text-disabled)]">{channel}</div>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between">
-                        {cfg.configured
-                          ? <Pill tone="emerald"><Check size={10} /> {t('notifications.channel.configured')}</Pill>
-                          : <Pill tone="slate"><X size={10} /> {t('notifications.channel.notConfigured')}</Pill>}
-                      </div>
-                    </div>
+                    <li key={channel} className="flex items-center gap-4 border-b border-[var(--border)] py-3">
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] ${cfg.configured ? 'bg-[var(--emerald-dim)] text-[var(--emerald)]' : 'bg-[var(--surface-hover)] text-[var(--text-tertiary)]'}`}>
+                        {meta.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-[var(--text-primary)]">{t(meta.labelKey)}</span>
+                        <span className="block font-mono text-[10px] text-[var(--text-tertiary)]">{channel}</span>
+                      </span>
+                      {cfg.configured
+                        ? <Pill tone="emerald"><Check size={10} /> {t('notifications.channel.configured')}</Pill>
+                        : <Pill tone="slate"><X size={10} /> {t('notifications.channel.notConfigured')}</Pill>}
+                    </li>
                   );
                 })}
-              </div>
-            </Card>
+              </ul>
+            </Section>
 
-            <Card hover={false}>
-              <div className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-4 flex items-center gap-2">
-                <Send size={14} className="text-[var(--emerald)]" /> {t('notifications.sendTest')}
-              </div>
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="text-xs text-[var(--text-tertiary)] font-medium mb-1 block">{t('notifications.dispatch.title')}</span>
-                    <input value={testTitle} onChange={e => setTestTitle(e.target.value)} placeholder={t('notifications.test.title', 'PERN test notification')} className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]" />
-                  </label>
-                  <label className="block">
-                    <span className="text-xs text-[var(--text-tertiary)] font-medium mb-1 block">{t('notifications.dispatch.severity')}</span>
-                    <select value={testSeverity} onChange={e => setTestSeverity(e.target.value)} className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] capitalize">
+            <Section title={t('notifications.sendTest')} desc="A real dispatch through the selected channels. The result is recorded in History.">
+              <Panel>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div>
+                    <label htmlFor="notif-title" className="mb-1 block text-xs font-medium text-[var(--text-tertiary)]">{t('notifications.dispatch.title')}</label>
+                    <input id="notif-title" value={testTitle} onChange={e => setTestTitle(e.target.value)} placeholder={t('notifications.test.title', 'PERN test notification')} className={inputCls} />
+                  </div>
+                  <div>
+                    <label htmlFor="notif-severity" className="mb-1 block text-xs font-medium text-[var(--text-tertiary)]">{t('notifications.dispatch.severity')}</label>
+                    <select id="notif-severity" value={testSeverity} onChange={e => setTestSeverity(e.target.value)} className={`${inputCls} capitalize`}>
                       {['info', 'warning', 'critical'].map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
-                  </label>
+                  </div>
                 </div>
-                <label className="block">
-                  <span className="text-xs text-[var(--text-tertiary)] font-medium mb-1 block">{t('notifications.dispatch.message', 'Message')}</span>
-                  <textarea value={testMessage} onChange={e => setTestMessage(e.target.value)} rows={2} className="w-full px-3 py-2 rounded-[var(--radius-sm)] text-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]" />
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-[var(--text-tertiary)] font-medium">{t('notifications.dispatch.channels')}:</span>
+                <div className="mt-3">
+                  <label htmlFor="notif-message" className="mb-1 block text-xs font-medium text-[var(--text-tertiary)]">{t('notifications.dispatch.message', 'Message')}</label>
+                  <textarea id="notif-message" value={testMessage} onChange={e => setTestMessage(e.target.value)} rows={2} className="w-full rounded-[6px] border border-[var(--border-hover)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)]" />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-[var(--text-tertiary)]">{t('notifications.dispatch.channels')}:</span>
                   {ALL_CHANNELS.map(channel => (
-                    <button key={channel} onClick={() => toggleChannel(channel)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${testChannels.includes(channel) ? 'bg-[var(--emerald)]/15 text-[var(--emerald)] border-[var(--emerald-glow)]' : 'bg-white/[0.03] text-[var(--text-tertiary)] border-[var(--border)]'}`}>
+                    <button key={channel} onClick={() => toggleChannel(channel)} aria-pressed={testChannels.includes(channel)}
+                      className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${testChannels.includes(channel) ? 'border-[var(--emerald-glow)] bg-[var(--emerald)]/15 text-[var(--emerald)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-tertiary)]'}`}>
                       {t(CHANNEL_META[channel].labelKey)}
                     </button>
                   ))}
-                  <Btn variant="primary" size="sm" onClick={sendTest} loading={sending} disabled={testChannels.length === 0}>
+                  <Btn variant="primary" size="sm" onClick={sendTest} loading={sending} disabled={testChannels.length === 0} className="ms-auto">
                     <Send size={13} /> {t('notifications.sendTest')}
                   </Btn>
                 </div>
-              </div>
-            </Card>
-          </div>
+              </Panel>
+            </Section>
+          </>
         )}
 
         {tab === 'preferences' && (
-          <div className="space-y-4">
+          <>
             <p className="text-sm text-[var(--text-tertiary)]">
               {t('notifications.channelsFor')} <span className="font-mono text-[var(--text-secondary)]">{userId}</span>
             </p>
-            {prefs.length === 0 ? (
-              <Card className="text-center py-12" hover={false}>
-                <BellRing size={28} className="mx-auto mb-3 text-[var(--text-disabled)]" />
-                <h3 className="font-semibold mb-1">{t('notifications.tab.preferences')}</h3>
-                <p className="text-sm text-[var(--text-tertiary)]">{t('notifications.noPrefs')}</p>
-              </Card>
-            ) : (
-              <Card hover={false} className="overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--border)]">
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.prefs.channel', 'Channel')}</th>
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.prefs.alertTypes', 'Alert types')}</th>
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.prefs.status', 'Status')}</th>
-                        <th className="p-3 text-right text-[var(--text-disabled)] font-medium">{t('notifications.prefs.actions', 'Actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {prefs.map(p => {
-                        const types = Array.isArray(p.alert_types) ? p.alert_types : (typeof p.alert_types === 'string' ? JSON.parse(p.alert_types) : []);
-                        return (
-                          <tr key={p.id || p.channel} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors">
-                            <td className="p-3">
-                              <div className="flex items-center gap-2">
-                                <span className="p-1.5 rounded bg-white/[0.05] text-[var(--text-secondary)]">{CHANNEL_META[p.channel]?.icon || <Bell size={16} />}</span>
-                                <span className="text-[var(--text-primary)] font-medium">{t(CHANNEL_META[p.channel]?.labelKey || p.channel)}</span>
-                              </div>
-                            </td>
-                            <td className="p-3">
-                              <div className="flex flex-wrap gap-1">
-                                {(Array.isArray(types) ? types : []).map((ty: string) => <Pill key={ty} tone="slate">{ty}</Pill>)}
-                              </div>
-                            </td>
-                            <td className="p-3">
-                              <Toggle checked={p.enabled} onChange={(v) => savePreference({ ...p, enabled: v })} label={p.enabled ? t('notifications.prefs.on', 'On') : t('notifications.prefs.off', 'Off')} />
-                            </td>
-                            <td className="p-3">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button onClick={() => removePreference(p.channel)} className="p-1.5 rounded text-[var(--text-tertiary)] hover:text-[var(--rose)] hover:bg-white/[0.05] transition-colors" aria-label={t('notifications.removePreference', 'Remove preference')}><Trash2 size={13} /></button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            )}
-          </div>
+            <div className="mt-4">
+              {prefs.length === 0 ? (
+                <EmptyNote title={t('notifications.tab.preferences')}>{t('notifications.noPrefs')}</EmptyNote>
+              ) : (
+                <ul className="border-t border-[var(--border)]">
+                  {prefs.map(p => {
+                    const types = Array.isArray(p.alert_types) ? p.alert_types : (typeof p.alert_types === 'string' ? JSON.parse(p.alert_types) : []);
+                    return (
+                      <li key={p.id || p.channel} className="grid gap-x-6 gap-y-2 border-b border-[var(--border)] py-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_90px_44px] md:items-center">
+                        <span className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 items-center justify-center rounded bg-[var(--surface-hover)] text-[var(--text-secondary)]">{CHANNEL_META[p.channel]?.icon || <Bell size={16} />}</span>
+                          <span className="text-sm font-medium text-[var(--text-primary)]">{t(CHANNEL_META[p.channel]?.labelKey || p.channel)}</span>
+                        </span>
+                        <span className="flex flex-wrap gap-1">
+                          {(Array.isArray(types) ? types : []).map((ty: string) => <Pill key={ty} tone="slate">{ty}</Pill>)}
+                        </span>
+                        <Toggle checked={p.enabled} onChange={(v) => savePreference({ ...p, enabled: v })} label={p.enabled ? t('notifications.prefs.on', 'On') : t('notifications.prefs.off', 'Off')} />
+                        <span className="flex justify-end">
+                          <button onClick={() => removePreference(p.channel)} className="rounded p-1.5 text-[var(--text-tertiary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--rose)]" aria-label={t('notifications.removePreference', 'Remove preference')}><Trash2 size={13} /></button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </>
         )}
 
         {tab === 'history' && (
-          <div className="space-y-4">
+          <>
             {history.length === 0 ? (
-              <Card className="text-center py-12" hover={false}>
-                <Clock size={28} className="mx-auto mb-3 text-[var(--text-disabled)]" />
-                <p className="text-sm text-[var(--text-tertiary)]">{t('notifications.emptyHistory')}</p>
-              </Card>
+              <EmptyNote title={t('notifications.emptyHistory')}>Nothing has been dispatched yet.</EmptyNote>
             ) : (
-              <Card hover={false} className="overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--border)]">
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.dispatch.timestamp')}</th>
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.dispatch.title')}</th>
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.dispatch.severity')}</th>
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.dispatch.channels')}</th>
-                        <th className="p-3 text-left text-[var(--text-disabled)] font-medium">{t('notifications.dispatch.result')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.map(e => (
-                        <tr key={e.id} className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors">
-                          <td className="p-3 whitespace-nowrap font-mono text-[var(--text-tertiary)]">
-                            {new Date(e.dispatched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                          </td>
-                          <td className="p-3 max-w-[260px]">
-                            <div className="text-[var(--text-primary)] font-medium truncate">{e.title}</div>
-                            <div className="text-[10px] text-[var(--text-disabled)] truncate">{e.message}</div>
-                          </td>
-                          <td className="p-3">
-                            <Pill tone={e.severity === 'critical' ? 'rose' : e.severity === 'warning' ? 'amber' : 'emerald'}>{e.severity}</Pill>
-                          </td>
-                          <td className="p-3">
-                            <div className="flex flex-wrap gap-1">
-                              {e.channels.map(c => <Pill key={c} tone="slate">{c}</Pill>)}
-                            </div>
-                          </td>
-                          <td className="p-3">
-                            <div className="flex flex-wrap gap-1">
-                              {(e.results || []).map(r => (
-                                r.sent
-                                  ? <Pill key={r.channel} tone="emerald"><Check size={10} /> {r.channel}</Pill>
-                                  : <Pill key={r.channel} tone="rose"><X size={10} /> {r.channel}</Pill>
-                              ))}
-                            </div>
-                          </td>
-                        </tr>
+              <ul className="border-t border-[var(--border)]">
+                {history.map(e => (
+                  <li key={e.id} className="border-b border-[var(--border)] py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-[var(--text-primary)]">{e.title}</span>
+                        <span className="block truncate text-xs text-[var(--text-tertiary)]">{e.message}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="num text-[10px] text-[var(--text-tertiary)]">{new Date(e.dispatched_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+                        <Pill tone={e.severity === 'critical' ? 'rose' : e.severity === 'warning' ? 'amber' : 'emerald'}>{e.severity}</Pill>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                      {e.channels.map(c => <Pill key={c} tone="slate">{c}</Pill>)}
+                      <span className="mx-1 text-[var(--text-tertiary)]">→</span>
+                      {(e.results || []).map(r => (
+                        r.sent
+                          ? <Pill key={r.channel} tone="emerald"><Check size={10} /> {r.channel}</Pill>
+                          : <Pill key={r.channel} tone="rose"><X size={10} /> {r.channel}{r.reason ? ` · ${r.reason}` : ''}</Pill>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Tag>most recent 50 dispatches</Tag>
+              <Tag tone="amber">a failed channel is shown, never hidden</Tag>
+            </div>
+          </>
         )}
       </div>
-    </div>
-  );
-}
-
-function StatCardLite({ label, value, accent, icon }: { label: string; value: string | number; accent: 'emerald' | 'cyan' | 'violet' | 'amber' | 'blue' | 'rose'; icon: React.ReactNode }) {
-  return (
-    <div className={`rounded-[var(--radius-md)] p-5 border-s-[3px] transition-all duration-300 hover:-translate-y-1`} style={{ background: 'rgba(255,255,255,0.02)', borderLeftColor: `var(--${accent})` }}>
-      <div className="flex items-center justify-between">
-        <span className="section-label">{label}</span>
-        <span className="text-[var(--text-secondary)] icon-bounce">{icon}</span>
-      </div>
-      <div className="mt-2.5 text-[28px] font-bold tracking-tight stat-number">{value}</div>
     </div>
   );
 }

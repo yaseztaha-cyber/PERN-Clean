@@ -46,6 +46,34 @@ async function getCopernicusToken() {
 const router = express.Router();
 const { pool, withFallback } = require('../models/connection');
 const logger = require('../utils/logger');
+const { resolveOrgScope } = require('../middleware/tenant');
+
+// Tenant context is resolved server-side by middleware/tenant.js (req.orgId).
+// Admin and the loopback demo identity may operate across organizations;
+// everyone else is confined to their own org. When the router is mounted
+// without tenant middleware (unit tests) req.orgId is absent and reads keep
+// their historical unscoped behavior.
+function isGlobalTenant(req) {
+  return resolveOrgScope(req).maySelectOrg;
+}
+
+function readScopeOrg(req) {
+  if (!req.orgId) return null;
+  return isGlobalTenant(req) ? null : req.orgId;
+}
+
+// Organization stamped on created resources: always the verified server-side
+// context, never a client-supplied body field.
+function callerOrg(req) {
+  return req.orgId || 'default';
+}
+
+// True when a stored row owned by `rowOrg` is visible to this caller. A
+// missing tenant context (unit tests) is not restricted.
+function ownsOrg(req, rowOrg) {
+  if (!req.orgId || isGlobalTenant(req)) return true;
+  return (rowOrg || 'default') === req.orgId;
+}
 
 // Base URL for internal API self-calls made from a request handler. Prefer
 // the configured base; otherwise use the host this request actually reached,
@@ -61,21 +89,34 @@ function selfBaseUrl(req) {
 
 router.get('/farms', async (req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM agri_farms ORDER BY created_at DESC');
+    const { rows } = await pool.query(
+      "SELECT * FROM agri_farms WHERE ($1::text IS NULL OR COALESCE(owner_org, 'default') = $1) ORDER BY created_at DESC",
+      [readScopeOrg(req)]
+    );
     res.json(rows);
   } catch (err) { logger.error('[Agri] farms list failed', { error: err.message }); res.status(500).json({ error: err.message }); }
 });
 
 router.post('/farms', async (req, res) => {
-  const { id, name, owner_org, description } = req.body || {};
+  const { id, name, description } = req.body || {};
   if (!id || !name) return res.status(400).json({ error: 'id and name required' });
   try {
+    // An existing id may only be updated by its owning tenant (or a global one):
+    // otherwise a caller could rename/overwrite another org's farm.
+    const existing = await pool.query('SELECT owner_org FROM agri_farms WHERE id = $1', [id]);
+    if (existing.rows.length > 0 && !ownsOrg(req, existing.rows[0].owner_org)) {
+      return res.status(404).json({ error: 'Farm not found' });
+    }
+    // The organization always comes from the verified identity, never the body.
+    const ownerOrg = existing.rows.length > 0
+      ? (existing.rows[0].owner_org || 'default')
+      : callerOrg(req);
     await pool.query(
       `INSERT INTO agri_farms (id, name, owner_org, description) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, owner_org = EXCLUDED.owner_org, description = EXCLUDED.description, updated_at = NOW()`,
-      [id, name, owner_org || 'default', description || '']
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, updated_at = NOW()`,
+      [id, name, ownerOrg, description || '']
     );
-    res.json({ success: true, id });
+    res.json({ success: true, id, owner_org: ownerOrg });
   } catch (err) { logger.error('[Agri] farm create failed', { error: err.message }); res.status(500).json({ error: err.message }); }
 });
 
@@ -103,8 +144,9 @@ router.get('/fields', async (req, res) => {
                OR (quality_status IS NULL AND valid_pixel_pct >= 50))
         ORDER BY observed_at DESC LIMIT 1
       ) lo ON true
+      WHERE ($1::text IS NULL OR COALESCE(f.owner_org, 'default') = $1)
       ORDER BY f.created_at DESC
-    `);
+    `, [readScopeOrg(req)]);
     res.json(rows);
   } catch (err) { logger.error('[Agri] fields list failed', { error: err.message }); res.status(500).json({ error: err.message }); }
 });
@@ -113,6 +155,9 @@ router.get('/fields/:id', async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM agri_fields WHERE id = $1', [req.params.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'Field not found' });
+    // Detail reads obey the same ownership policy as mutations.
+    const denied = await checkOrgAccess(req, rows[0].owner_org || 'default');
+    if (denied) return res.status(denied.status).json({ error: denied.error });
     const seasons = await pool.query('SELECT * FROM agri_crop_seasons WHERE field_id = $1 ORDER BY planting_date DESC', [req.params.id]);
     const events = await pool.query('SELECT * FROM agri_management_events WHERE field_id = $1 ORDER BY event_date DESC LIMIT 50', [req.params.id]);
     res.json({ ...rows[0], cropSeasons: seasons.rows, managementEvents: events.rows });
@@ -120,7 +165,7 @@ router.get('/fields/:id', async (req, res) => {
 });
 
 router.post('/fields', async (req, res) => {
-  const { id, farm_id, name, boundary_geojson, crop_type, crop_variety, soil_type, irrigation_method, water_source, owner_org, metadata } = req.body || {};
+  const { id, farm_id, name, boundary_geojson, crop_type, crop_variety, soil_type, irrigation_method, water_source, metadata } = req.body || {};
   if (!id || !name || !boundary_geojson) return res.status(400).json({ error: 'id, name, and boundary_geojson required' });
 
   // Validate GeoJSON polygon
@@ -162,15 +207,28 @@ router.post('/fields', async (req, res) => {
   areaM2 = Math.abs(areaM2 * R * R / 2);
   const areaHectares = areaM2 / 10000;
 
-  // Authorization check: verify farm exists and user has access
+  // Authorization check: verify farm exists and the caller may use it.
   if (farm_id) {
     const farmCheck = await pool.query('SELECT owner_org FROM agri_farms WHERE id = $1', [farm_id]);
     if (farmCheck.rows.length === 0) {
       return res.status(400).json({ error: 'Farm not found' });
     }
+    if (!ownsOrg(req, farmCheck.rows[0].owner_org)) {
+      return res.status(404).json({ error: 'Farm not found' });
+    }
   }
 
   try {
+    // A client-supplied id must not let a caller overwrite another org's field.
+    const existing = await pool.query('SELECT owner_org FROM agri_fields WHERE id = $1', [id]);
+    if (existing.rows.length > 0 && !ownsOrg(req, existing.rows[0].owner_org)) {
+      return res.status(404).json({ error: 'Field not found' });
+    }
+    // The organization always comes from the verified identity; body owner_org
+    // is ignored. An existing field keeps its stored owner.
+    const ownerOrg = existing.rows.length > 0
+      ? (existing.rows[0].owner_org || 'default')
+      : callerOrg(req);
     await pool.query(
       `INSERT INTO agri_fields (id, farm_id, name, boundary_geojson, area_hectares, crop_type, crop_variety, soil_type, irrigation_method, water_source, owner_org, metadata)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
@@ -178,11 +236,11 @@ router.post('/fields', async (req, res) => {
          farm_id = EXCLUDED.farm_id, name = EXCLUDED.name, boundary_geojson = EXCLUDED.boundary_geojson,
          area_hectares = EXCLUDED.area_hectares, crop_type = EXCLUDED.crop_type, crop_variety = EXCLUDED.crop_variety,
          soil_type = EXCLUDED.soil_type, irrigation_method = EXCLUDED.irrigation_method,
-         water_source = EXCLUDED.water_source, owner_org = EXCLUDED.owner_org, metadata = EXCLUDED.metadata,
+         water_source = EXCLUDED.water_source, metadata = EXCLUDED.metadata,
          updated_at = NOW()`,
-      [id, farm_id || null, name, JSON.stringify(boundary_geojson), areaHectares, crop_type || null, crop_variety || null, soil_type || null, irrigation_method || null, water_source || null, owner_org || 'default', JSON.stringify(metadata || {})]
+      [id, farm_id || null, name, JSON.stringify(boundary_geojson), areaHectares, crop_type || null, crop_variety || null, soil_type || null, irrigation_method || null, water_source || null, ownerOrg, JSON.stringify(metadata || {})]
     );
-    res.json({ success: true, id, area_hectares: Math.round(areaHectares * 100) / 100 });
+    res.json({ success: true, id, area_hectares: Math.round(areaHectares * 100) / 100, owner_org: ownerOrg });
   } catch (err) { logger.error('[Agri] field create failed', { error: err.message }); res.status(500).json({ error: err.message }); }
 });
 
@@ -217,6 +275,22 @@ async function checkFieldAccess(req, fieldId) {
     return await checkOrgAccess(req, fieldResult.rows[0].owner_org || 'default');
   } catch (err) {
     logger.warn('[Agri] Field access check failed', { error: err.message });
+    return { status: 500, error: 'Field access check failed' };
+  }
+}
+
+// Access check that also returns the field's owning org (used where the org
+// must be attached to created work, e.g. the processing queue).
+async function resolveFieldOrg(req, fieldId) {
+  try {
+    const fieldResult = await pool.query('SELECT owner_org FROM agri_fields WHERE id = $1', [fieldId]);
+    if (fieldResult.rows.length === 0) return { status: 404, error: 'Field not found' };
+    const org = fieldResult.rows[0].owner_org || 'default';
+    const denied = await checkOrgAccess(req, org);
+    if (denied) return { ...denied, org };
+    return { org };
+  } catch (err) {
+    logger.warn('[Agri] Field org resolution failed', { error: err.message });
     return { status: 500, error: 'Field access check failed' };
   }
 }
@@ -1411,12 +1485,20 @@ router.post('/scheduler/run-discovery', async (req, res) => {
 });
 
 // Satellite processing queue: list jobs, enqueue, and drain on demand
-// (the scheduler drains automatically every minute).
+// (the scheduler drains automatically every minute). All three routes are
+// tenant-scoped: a job belongs to the field's owner, and a tenant-triggered
+// drain only claims jobs of that tenant's fields.
 router.get('/satellite/processing-jobs', async (req, res) => {
   try {
     const queue = require('../services/agri-processing-queue');
-    const jobs = await queue.listJobs(pool, { fieldId: req.query.fieldId || null, limit: req.query.limit || 50 });
-    const counts = await queue.getQueueStats(pool, req.query.fieldId || null);
+    const fieldId = req.query.fieldId || null;
+    if (fieldId) {
+      const denied = await checkFieldAccess(req, fieldId);
+      if (denied) return res.status(denied.status).json({ error: denied.error });
+    }
+    const scope = readScopeOrg(req);
+    const jobs = await queue.listJobs(pool, { fieldId, limit: req.query.limit || 50, organizationId: scope });
+    const counts = await queue.getQueueStats(pool, fieldId, scope);
     res.json({ counts, jobs });
   } catch (err) {
     res.status(500).json({ error: 'Processing jobs unavailable', detail: err.message });
@@ -1429,8 +1511,16 @@ router.post('/satellite/processing-jobs', async (req, res) => {
     return res.status(400).json({ error: 'fieldId and acquisitionId required' });
   }
   try {
+    const access = await resolveFieldOrg(req, fieldId);
+    if (access.status) return res.status(access.status).json({ error: access.error });
     const queue = require('../services/agri-processing-queue');
-    const { job, created } = await queue.enqueueJob(pool, { fieldId, acquisitionId, payload: { source: 'manual-api' } });
+    // The job carries its owning org (payload), so it can be audited and is
+    // never mistaken for another tenant's work.
+    const { job, created } = await queue.enqueueJob(pool, {
+      fieldId,
+      acquisitionId,
+      payload: { source: 'manual-api', organizationId: access.org },
+    });
     if (!job) return res.status(404).json({ error: 'Could not enqueue job (field or acquisition not found)' });
     res.status(created ? 201 : 200).json({ job, created });
   } catch (err) {
@@ -1441,7 +1531,9 @@ router.post('/satellite/processing-jobs', async (req, res) => {
 router.post('/satellite/processing-jobs/run', async (req, res) => {
   try {
     const queue = require('../services/agri-processing-queue');
-    const summary = await queue.processPendingJobs(pool, { limit: 5 });
+    // A tenant-triggered drain only processes its own fields' jobs. Global
+    // callers (admin/demo) and the scheduler keep processing every tenant.
+    const summary = await queue.processPendingJobs(pool, { limit: 5, organizationId: readScopeOrg(req) });
     res.json(summary);
   } catch (err) {
     res.status(500).json({ error: 'Processing run failed', detail: err.message });

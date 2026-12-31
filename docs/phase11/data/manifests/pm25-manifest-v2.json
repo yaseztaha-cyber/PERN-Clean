@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 2,
+  "datasetVersion": "v2",
+  "generatedAt": "2026-12-30T18:03:07.778Z",
+  "generator": "pern-backend/scripts/build-alignment-dataset.js",
+  "pollutant": "pm25",
+  "config": {
+    "pollutant": "pm25",
+    "canonicalUnit": "ug/m3",
+    "averagingPeriod": "1h",
+    "maxTimeDeltaMin": 60,
+    "maxDistanceKm": 25,
+    "eligibleQualityClasses": [
+      "A",
+      "B"
+    ],
+    "strictAveraging": false
+  },
+  "window": {
+    "maxTimeDeltaMin": 60,
+    "maxDistanceKm": 25,
+    "pollutant": "pm25",
+    "averagingPeriod": "1h",
+    "eligibleQualityClasses": [
+      "A",
+      "B"
+    ],
+    "strictAveraging": false,
+    "predictorTimeRule": "targetTime - maxTimeDeltaMin <= predictorTime <= targetTime (no future predictors; hence predictorTime <= targetTime + window)"
+  },
+  "sourceDatabase": "pern_clean_dev (PostgreSQL)",
+  "sourceTable": "external_readings",
+  "groundTruthRule": "station-scope rows with trusted provenance only; labels eligible for the gate only at quality Class A/B (classifyQualityClass); Class C community and Class D/simulated/seeded excluded from eligible counts",
+  "counts": {
+    "totalExternalRows": 1200,
+    "stationCandidates": 296,
+    "gridCandidates": 904,
+    "rawEligibleTargets": 26,
+    "eligibleTargets": 0,
+    "eligibleGrid": 94,
+    "rawAlignedPairs": 2,
+    "alignedPairs": 0,
+    "eligiblePairs": 0,
+    "distinctStations": 1,
+    "eligibleDistinctStations": 0
+  },
+  "checksum": {
+    "algorithm": "sha256",
+    "pairsFile": "pm25-pairs-v2.jsonl",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pairsBytes": 0,
+    "pairsLines": 0,
+    "rawPairsSha256BeforeQualityGate": "e6be4261955bc07dfe50bed19cb9ffe2d33bacafc85d10b02b10af8537edc65a"
+  },
+  "stations": {
+    "eligible": [],
+    "raw": [
+      "92531"
+    ],
+    "stationCount": 0
+  },
+  "geographicCoverage": {
+    "stations": [],
+    "stationCount": 0,
+    "latitudeRange": null,
+    "longitudeRange": null,
+    "perStation": {},
+    "rawPerStation": {
+      "92531": 2
+    }
+  },
+  "temporalCoverage": {
+    "targetTimeRange": null,
+    "rawTargetTimeRange": [
+      "2026-12-27T22:27:44.000Z",
+      "2026-12-27T22:56:48.000Z"
+    ],
+    "predictorSources": {}
+  },
+  "qualityClassCounts": {
+    "stationCandidates": {
+      "A": 0,
+      "B": 0,
+      "C": 296,
+      "D": 0
+    },
+    "gridCandidates": {
+      "A": 0,
+      "B": 232,
+      "C": 0,
+      "D": 672
+    },
+    "normalizedEligibleTargets": {
+      "A": 0,
+      "B": 0,
+      "C": 26,
+      "D": 0
+    },
+    "normalizedEligibleGrid": {
+      "A": 0,
+      "B": 94,
+      "C": 0,
+      "D": 0
+    }
+  },
+  "averaging": {
+    "configPeriod": "1h",
+    "strictAveraging": false,
+    "declaredStationCandidates": 0,
+    "declaredGridCandidates": 0,
+    "excludedAveragingPeriodMismatch": 0,
+    "note": "Undeclared periods are recorded as null and treated as compatible only in non-strict mode; declared-vs-declared mismatches are rejected."
+  },
+  "leakageGuard": {
+    "sameStationPredictorExclusions": 0,
+    "neighborExcludedTargetStation": 0,
+    "futurePredictorsExcluded": true,
+    "rule": "predictorTime in [targetTime-maxTimeDeltaMin, targetTime]; predictor stationId != target stationId; neighbour features exclude target station"
+  },
+  "spatialSensitivityKm": {
+    "10": {
+      "maxDistanceKm": 10,
+      "pairs": 0,
+      "rawPairsBeforeQualityGate": 0,
+      "eligibleTargetObs": 0,
+      "distinctStations": 0,
+      "exclusions": {
+        "provenance_unknown_or_untrusted": 106,
+        "missing_observed_time": 164,
+        "no_grid_match_in_window": 24,
+        "outside_distance": 2
+      }
+    },
+    "25": {
+      "maxDistanceKm": 25,
+      "pairs": 0,
+      "rawPairsBeforeQualityGate": 2,
+      "eligibleTargetObs": 0,
+      "distinctStations": 0,
+      "exclusions": {
+        "provenance_unknown_or_untrusted": 106,
+        "missing_observed_time": 164,
+        "outside_time_window": 23,
+        "future_predictor_only_no_past_match": 1,
+        "quality_class_C_community_excluded_from_eligible": 2
+      }
+    },
+    "50": {
+      "maxDistanceKm": 50,
+      "pairs": 0,
+      "rawPairsBeforeQualityGate": 2,
+      "eligibleTargetObs": 0,
+      "distinctStations": 0,
+      "exclusions": {
+        "provenance_unknown_or_untrusted": 106,
+        "missing_observed_time": 164,
+        "outside_time_window": 23,
+        "future_predictor_only_no_past_match": 1,
+        "quality_class_C_community_excluded_from_eligible": 2
+      }
+    }
+  },
+  "exclusions": {
+    "provenance_unknown_or_untrusted": 106,
+    "missing_observed_time": 164,
+    "outside_time_window": 23,
+    "future_predictor_only_no_past_match": 1,
+    "quality_class_C_community_excluded_from_eligible": 2
+  },
+  "predictorExclusions": {
+    "missing_or_nonfinite_value": 92,
+    "provenance_unknown_or_untrusted": 672,
+    "missing_observed_time": 46
+  },
+  "readiness": {
+    "verdict": "DATA_INSUFFICIENT",
+    "gate": {
+      "minPairs": 500,
+      "minStations": 20
+    },
+    "eligiblePairs": 0,
+    "distinctStations": 0,
+    "passes": false,
+    "shortfall": {
+      "pairs": 500,
+      "stations": 20
+    }
+  },
+  "feasibility": {
+    "trainingFeasible": false,
+    "blockers": [
+      "Eligible pairs 0 < gate 500 (shortfall 500).",
+      "Eligible stations 0 < gate 20 (shortfall 20).",
+      "2 aligned pair(s) excluded from eligible counts by quality-class gating (target class C/D).",
+      "No station candidate declares an averaging period (DB has no such field); compatibility is undeclared-assumed, not verified. Use strictAveraging for a verified subset."
+    ],
+    "recommendation": "Do not train/promote on this data. Verdict DATA_INSUFFICIENT until eligible Class A/B pairs >=500 and stations >=20."
+  }
+}

@@ -16,6 +16,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const mqtt = require('mqtt');
+const mqttTopics = require('./protocols/mqtt-topics');
+const { authorizeInbound } = require('./protocols/mqtt-inbound-auth');
 const fetch = require('node-fetch');
 const pinoHttp = require('pino-http');
 const { authenticateToken } = require('./auth');
@@ -212,13 +214,13 @@ mqttClient.on('offline', () => {
 
 mqttClient.on('connect', () => {
   logger.info('[MQTT] Connected to Mosquitto');
-  mqttClient.subscribe('pern/sensors/+/data');
-  mqttClient.subscribe('pern/devices/+/status');
-  mqttClient.subscribe('pern/devices/+/heartbeat');
-  mqttClient.subscribe('pern/devices/+/actuators/+/status');
-  mqttClient.subscribe('pern/actuator-status');
-  mqttClient.subscribe('pern/devices/+/ota/status');
-  mqttClient.subscribe('pern/devices/+/config/ack');
+  mqttClient.subscribe(mqttTopics.sensorDataWildcard());
+  mqttClient.subscribe(mqttTopics.topic('devices', '+', 'status'));
+  mqttClient.subscribe(mqttTopics.topic('devices', '+', 'heartbeat'));
+  mqttClient.subscribe(mqttTopics.topic('devices', '+', 'actuators', '+', 'status'));
+  mqttClient.subscribe(mqttTopics.topic('actuator-status'));
+  mqttClient.subscribe(mqttTopics.topic('devices', '+', 'ota', 'status'));
+  mqttClient.subscribe(mqttTopics.topic('devices', '+', 'config', 'ack'));
 });
 
 // Make MQTT client available to routes
@@ -359,7 +361,7 @@ async function ingestReading(reading) {
   // Re-publish to MQTT so HTTP/WS devices reach the frontend too.
   // Skip if the reading already came from MQTT to avoid an infinite echo.
   if (mqttClient.connected && !reading._fromMqtt) {
-    mqttClient.publish(`pern/sensors/${reading.device}/data`, JSON.stringify(reading));
+    mqttClient.publish(mqttTopics.sensorData(reading.device), JSON.stringify(reading));
   }
 
   // Broadcast to WebSocket clients (Dashboard, etc.)
@@ -411,9 +413,22 @@ async function ingestReading(reading) {
 mqttClient.on('message', async (topic, message) => {
   try {
     const payload = JSON.parse(message.toString());
+    // Single inbound policy for every device-facing channel: foreign
+    // namespace, device-id spoofing, unknown devices and (when enforced)
+    // device keys are rejected before any channel handler runs.
+    const inbound = await authorizeInbound({ topic, payload });
+    if (!inbound.accepted) {
+      logger.warn('[MQTT] Rejected inbound message', {
+        channel: inbound.channel, reason: inbound.reason, deviceId: inbound.deviceId,
+      });
+      return;
+    }
+    // Namespace-relative topic parts (null for a foreign deployment's topic).
+    const rel = mqttTopics.relativeParts(topic);
+    const relDeviceId = rel && rel[0] === 'devices' ? rel[1] : null;
 
-    if (topic.includes('/sensors/') && payload.sensors) {
-      const deviceId = payload.device || topic.split('/')[2];
+    if (rel && rel[0] === 'sensors' && rel[2] === 'data' && payload.sensors) {
+      const deviceId = payload.device || rel[1];
 
       // Message-level device auth for MQTT (enforced when ENFORCE_DEVICE_AUTH=true)
       if (process.env.ENFORCE_DEVICE_AUTH === 'true') {
@@ -449,16 +464,16 @@ mqttClient.on('message', async (topic, message) => {
     }
 
     // Handle device status messages
-    if (topic.includes('/devices/') && topic.includes('/status')) {
-      const deviceId = topic.split('/')[2];
+    if (rel && rel[0] === 'devices' && rel[2] === 'status') {
+      const deviceId = rel[1];
       if (deviceId) {
         db.touchDevice(deviceId).catch(() => {});
       }
     }
 
     // Handle device heartbeat (ESP32 health data)
-    if (topic.includes('/devices/') && topic.includes('/heartbeat')) {
-      const deviceId = topic.split('/')[2];
+    if (rel && rel[0] === 'devices' && rel[2] === 'heartbeat') {
+      const deviceId = relDeviceId;
       if (deviceId) {
         db.saveDeviceHealth({
           deviceId,
@@ -478,9 +493,10 @@ mqttClient.on('message', async (topic, message) => {
     }
 
     // Handle actuator status feedback from devices
-    if ((topic.includes('/actuators/') && topic.includes('/status')) || topic === 'pern/actuator-status') {
+    if ((rel && rel[0] === 'devices' && rel[2] === 'actuators' && rel[4] === 'status')
+        || (rel && rel.length === 1 && rel[0] === 'actuator-status')) {
       broadcastActuatorStatus({
-        device: payload.device || topic.split('/')[2],
+        device: payload.device || relDeviceId,
         actuator: payload.actuator,
         state: payload.state,
         source: payload.source || 'device',
@@ -488,9 +504,9 @@ mqttClient.on('message', async (topic, message) => {
       });
     }
 
-    // Handle OTA progress/result from devices (pern/devices/{id}/ota/status)
-    if (topic.includes('/ota/status')) {
-      const deviceId = topic.split('/')[2];
+    // Handle OTA progress/result from devices (<root>/devices/{id}/ota/status)
+    if (rel && rel[0] === 'devices' && rel[2] === 'ota' && rel[3] === 'status') {
+      const deviceId = relDeviceId;
       broadcastOtaStatus({
         device: deviceId,
         state: payload.state,
@@ -502,9 +518,9 @@ mqttClient.on('message', async (topic, message) => {
       });
     }
 
-    // Handle config apply acknowledgements (pern/devices/{id}/config/ack)
-    if (topic.includes('/config/ack')) {
-      const deviceId = topic.split('/')[2];
+    // Handle config apply acknowledgements (<root>/devices/{id}/config/ack)
+    if (rel && rel[0] === 'devices' && rel[2] === 'config' && rel[3] === 'ack') {
+      const deviceId = relDeviceId;
       broadcastConfigAck({
         device: deviceId,
         accepted: payload.accepted,
@@ -673,6 +689,12 @@ app.use('/api/v3', require('./routes/global-v3'));
 
 // General environmental observations (persisted multi-source evidence)
 app.use('/api/environmental', require('./routes/environmental'));
+// Environmental analytics (aggregations, trends, cross-domain statistics, indicators)
+app.use('/api/environmental-analytics', require('./routes/environmental-analytics'));
+// Environmental interpretation (findings, forecast interpretation, decision support)
+app.use('/api/interpretation', require('./routes/interpretation'));
+// Forecasting tasks (internal models, external forecasts, virtual sensors)
+app.use('/api/forecast', require('./routes/forecast'));
 
 // PERN v3 — Public API gateway + key management
 app.use('/public/v1', require('./routes/public'));

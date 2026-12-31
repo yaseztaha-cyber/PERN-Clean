@@ -5,6 +5,7 @@
 
 const ProtocolAdapter = require('./protocol-adapter');
 const logger = require('../utils/logger');
+const mqttTopics = require('./mqtt-topics');
 
 class MqttAdapter extends ProtocolAdapter {
   constructor(brokerUrl = 'mqtt://localhost:1883') {
@@ -51,7 +52,7 @@ class MqttAdapter extends ProtocolAdapter {
     client.on('connect', () => {
       logger.info('[MQTT Adapter] Connected', { brokerUrl: this.brokerUrl });
       this.isConnected = true;
-      client.subscribe('pern/sensors/+/data');
+      client.subscribe(mqttTopics.sensorDataWildcard());
     });
 
     client.on('error', (err) => {
@@ -104,7 +105,7 @@ class MqttAdapter extends ProtocolAdapter {
       return { success: false, message: 'MQTT not connected' };
     }
 
-    const topic = `pern/devices/${deviceId}/actuators/${command.actuator || 'relay'}/command`;
+    const topic = mqttTopics.deviceCommand(deviceId, command.actuator || 'relay');
     this.client.publish(topic, JSON.stringify(command));
 
     return { success: true };

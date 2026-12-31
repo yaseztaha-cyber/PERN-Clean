@@ -8,7 +8,9 @@ import { calculateScientificEHI } from '../lib/scientific-ehi';
 import { generateAdvancedPrediction, doubleExponentialSmoothing, detectAnomalies, detectTrendDirection } from '../lib/prediction-engine';
 import { PageErrorBoundary } from '../components/PageErrorBoundary';
 import { backtestPrediction, calculateAverageError, calculateAccuracyScore } from '../lib/prediction-validation';
-import { PageHeader, Card, Pill, SectionTitle, ProgressRing, LoadingState, fmt } from '../components/ui';
+import { Pill, ProgressRing, LoadingState, fmt } from '../components/ui';
+import { PageBar, Section, Panel, Facts, Tag, EmptyNote } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
 import { DerivedVirtualForecastPanel } from '../components/DerivedVirtualForecastPanel';
 import { ModelExplainabilityPanel, TrendBadge } from '../components/ModelExplainability';
 import { Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot, Area, ComposedChart } from 'recharts';
@@ -216,27 +218,31 @@ function PredictionsContent() {
 
   if (loading) {
     return (
-      <div className="max-w-[1100px] mx-auto">
-        <PageHeader title={t('predictions.title')} subtitle={t('predictions.loading', 'Loading real data from database...')} />
-        <Card hover={false}><LoadingState /></Card>
+      <div className="mx-auto max-w-[1200px]">
+        <PageBar eyebrow="Intelligence" title={t('predictions.title')} context={<span>{t('predictions.loading', 'Loading real data from database...')}</span>} />
+        <Panel className="mt-6"><LoadingState /></Panel>
       </div>
     );
   }
 
   if (!usingRealData) {
     return (
-      <div className="max-w-[1100px] mx-auto">
-        <PageHeader title={t('predictions.title')} subtitle={t('predictions.subtitle')} />
-        <Card hover={false} className="flex flex-col items-center justify-center text-center py-16 gap-3">
-          <div className="text-[var(--text-secondary)] text-lg font-medium">{t('predictions.empty.title', 'Awaiting real device history')}</div>
-          <p className="text-[var(--text-tertiary)] text-sm max-w-md leading-relaxed">
+      <div className="mx-auto max-w-[1200px]">
+        <PageBar eyebrow="Intelligence" title={t('predictions.title')} context={<span>{t('predictions.subtitle')}</span>} />
+        <PageIntro
+          question="What is likely to happen next?"
+          detail="Forecasts appear only when there is enough real EHI history. Connect a device, keep Live Mode running, and come back after at least 6 readings are recorded."
+          next={[{ label: 'Go to Dashboard', to: '/' }, { label: 'Check devices', to: '/devices' }, { label: 'View live sensors', to: '/sensors' }]}
+        />
+        <div className="mt-6">
+          <EmptyNote title={t('predictions.empty.title', 'Awaiting real device history')}>
             {isDemo
               ? t('predictions.empty.demo', 'Demo sample dataset is unavailable right now (POST /api/seed/demo failed). Real EHI predictions are never fabricated — power a device in Live Mode or retry demo later.')
               : noRealData
                 ? t('predictions.empty.noRealData', 'Predictions are built only from real EHI readings stored in PostgreSQL. Keep Live Mode running with a connected device for at least 6 readings to generate forecasts.')
                 : t('predictions.empty.insufficient', 'Need at least 6 real EHI readings to train the forecast models. Currently have {count}. They are recorded automatically in Live Mode.', { count: history.length })}
-          </p>
-        </Card>
+          </EmptyNote>
+        </div>
       </div>
     );
   }
@@ -253,155 +259,82 @@ function PredictionsContent() {
   const accuracyScore = validationResults.length > 0 ? calculateAccuracyScore(validationResults) : null;
 
   return (
-    <div className="max-w-[1100px] mx-auto">
-      <PageHeader title={t('predictions.title')} subtitle={t('predictions.subtitle')} />
+    <div className="mx-auto max-w-[1200px]">
+      <PageBar
+        eyebrow="Intelligence"
+        title={t('predictions.title')}
+        context={
+          <>
+            <span>{t('predictions.subtitle')}</span>
+            <span aria-hidden>·</span>
+            <span className="num">{history.length} readings</span>
+            {isDemo && <Pill tone="amber">{t('predictions.demo.badge', 'Simulated sample data')}</Pill>}
+          </>
+        }
+        actions={<Tag tone="accent">{t('predictions.badge.realData')}</Tag>}
+      />
+      <PageIntro
+        question="What is likely to happen next, and how confident is the model?"
+        detail="These forecasts are trained on real stored EHI readings for the selected device. Use the horizon cards for the short answer, then check confidence/uncertainty before acting on a forecast."
+        next={[{ label: 'See what changed', to: '/analytics' }, { label: 'Review alerts', to: '/alerts' }, { label: 'Open dashboard', to: '/' }]}
+      />
 
       {isDemo && (
-        <div className="mb-4 flex items-center gap-2">
-          <Pill tone="amber">{t('predictions.demo.badge', 'Simulated sample data')}</Pill>
-          <span className="text-[11px] text-[var(--text-tertiary)]">
-            {t('predictions.demo.note', 'Trained on the isolated demo_readings sample dataset — no real device data is used or fabricated.')}
-          </span>
-        </div>
+        <p className="mt-2 text-xs text-[var(--text-tertiary)]">
+          {t('predictions.demo.note', 'Trained on the isolated demo_readings sample dataset — no real device data is used or fabricated.')}
+        </p>
       )}
 
-      {/* Derived Virtual Sensor Forecasting */}
-      <DerivedVirtualForecastPanel />
+      <div className="mt-6">
+        <DerivedVirtualForecastPanel />
+      </div>
 
       {/* Calibrated engine (C1/F-09): only rendered when pern-ai actually served it */}
       {calibrated && (
-        <Card hover={false} className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <SectionTitle>{t('predictions.calibrated.title', 'Calibrated Temperature Forecast')}</SectionTitle>
-            <Pill tone="emerald">{t('predictions.calibrated.badge', 'PERN ForecastEngine')}</Pill>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Section
+          title={t('predictions.calibrated.title', 'Calibrated Temperature Forecast')}
+          desc={t('predictions.calibrated.note', 'Served by the calibrated per-location temperature model with conditional-conformal intervals (pern-ai /v1/forecast). Independent of the heuristic EHI outlooks below.')}
+          actions={<Pill tone="emerald">{t('predictions.calibrated.badge', 'PERN ForecastEngine')}</Pill>}
+        >
+          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
             {calibrated.map(c => (
-              <div key={c.horizon} className="rounded-xl border border-[var(--border)] p-4">
-                <div className="text-xs text-[var(--text-tertiary)] mb-1">
+              <div key={c.horizon} className="bg-[var(--bg-0)] p-4">
+                <div className="text-xs text-[var(--text-tertiary)]">
                   {t('predictions.calibrated.horizon', 'D+{d}', { d: String(c.horizon) })}
                 </div>
-                <div className="text-3xl font-bold tabular-nums tracking-tighter">
-                  {fmt(c.value)} <span className="text-base text-[var(--text-secondary)]">°C</span>
+                <div className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-[var(--text-primary)]">
+                  {fmt(c.value)} <span className="text-base font-normal text-[var(--text-secondary)]">°C</span>
                 </div>
-                <div className="text-xs text-[var(--text-tertiary)] mt-1">
+                <div className="mt-1 text-xs text-[var(--text-tertiary)]">
                   ±{fmt((c.upper - c.lower) / 2)} °C
                   {c.coverage != null && <> · {t('predictions.calibrated.coverage', '{pct}% interval coverage', { pct: fmt(c.coverage * 100) })}</>}
                 </div>
-                <div className="text-[10px] font-mono text-[var(--text-disabled)] mt-2 break-all">
+                <div className="mt-2 break-all font-mono text-[10px] text-[var(--text-tertiary)]">
                   {c.method}{c.modelVersion ? ` · ${c.modelVersion}` : ''}
                 </div>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[10px] text-[var(--text-tertiary)]">
-            {t('predictions.calibrated.note', 'Served by the calibrated per-location temperature model with conditional-conformal intervals (pern-ai /v1/forecast). Independent of the heuristic EHI outlooks below.')}
-          </p>
-        </Card>
+        </Section>
       )}
 
       {/* Prediction Chart */}
-      <Card hover={false} className="mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <SectionTitle>{t('predictions.chart.title', 'EHI Forecast Visualization')}</SectionTitle>
-          <div className="flex items-center gap-3 text-[10px]">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[var(--emerald)]" /> {t('predictions.chart.actual', 'Actual')}</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[var(--cyan)]" /> {t('predictions.chart.predicted', 'Predicted')}</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-1 bg-[var(--cyan)]/20 rounded" /> {t('predictions.chart.confidence', 'Confidence')}</span>
-          </div>
-        </div>
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-              <ChartAreaGradient id="predGradient" from="#06b6d4" to="#06b6d4" />
-              <ChartGrid />
-              <XAxis dataKey="time" tick={CHART_TICK} axisLine={false} tickLine={false} />
-              <YAxis domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
-              <Tooltip
-                content={<ChartTooltip />}
-                cursor={CHART_CURSOR}
-                formatter={((value: number, name: string) => {
-                  if (value == null) return ['—', name];
-                  return [fmt(value), name];
-                }) as any}
-              />
-              <ReferenceLine x={history.length} stroke="var(--text-disabled)" strokeDasharray="5 5" label={{ value: t('predictions.chart.now', 'Now'), fill: 'var(--text-tertiary)', fontSize: 10 }} />
-              {anomalyIdx.map(idx => (
-                <ReferenceDot key={idx} x={idx + 1} y={history[idx]} r={4.5} fill="var(--rose)" stroke="var(--bg-0)" strokeWidth={1.5} />
-              ))}
-              <Line type="natural" dataKey="actual" stroke="#10b981" strokeWidth={2.5} dot={false} connectNulls={false} name={t('predictions.chart.actual', 'Actual')} />
-              <Line type="natural" dataKey="predicted" stroke="#06b6d4" strokeWidth={2.5} strokeDasharray="5 5" dot={false} connectNulls={false} name={t('predictions.chart.predicted', 'Predicted')} />
-              <Area type="natural" dataKey="upper" stroke="none" fill="url(#predGradient)" connectNulls={false} />
-              <Area type="natural" dataKey="lower" stroke="none" fill="var(--bg-0)" connectNulls={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
-
-      {/* Prediction Cards — heuristic EHI outlooks, clearly labeled experimental (C2/F-09) */}
-      <p className="text-[10px] text-[var(--text-tertiary)] mb-3">
-        {t('predictions.heuristic.disclosure', 'Experimental outlook: these EHI projections are computed by a local Holt linear-trend heuristic on your reading history — project-specific and not a validated forecast. Confidence and R² describe the heuristic\'s own backtest fit, not calibrated uncertainty.')}
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 grid-entrance">
-        {predictions.map((pred, idx) => (
-          <Card key={idx} hover={false}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">{pred.icon}{pred.horizon}</div>
-              <Pill tone="amber">{t('predictions.badge.experimental', 'Experimental outlook')}</Pill>
-            </div>
-            <div className="flex items-center gap-4">
-              <ProgressRing value={pred.confidence} size={56} strokeWidth={5} accent="emerald" />
-              <div className="flex items-baseline gap-2">
-                <div className="text-5xl font-bold tabular-nums tracking-tighter">{fmt(pred.value)}</div>
-                <div className="text-lg text-[var(--emerald)] font-semibold">{t('predictions.ehiLabel', 'EHI')}</div>
-              </div>
-            </div>
-            <div className="mt-6">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="text-[var(--text-secondary)]">{t('predictions.label.confidence')}</span>
-                <span className="font-mono text-[var(--emerald)] font-semibold">{fmt(pred.confidence)}%</span>
-              </div>
-              <div className="h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ background: 'linear-gradient(90deg, var(--emerald), var(--cyan))', width: `${pred.confidence}%` }}
-                />
-              </div>
-              <div className="text-xs text-[var(--text-tertiary)] mt-2">
-                ±{fmt(pred.uncertainty)} {t('predictions.label.uncertainty')}
-              </div>
-            </div>
-            <div className="mt-5 pt-4 border-t border-[var(--border)]">
-              <div className="flex items-center justify-between text-[10px] text-[var(--text-tertiary)]">
-                <span>{t('predictions.method.heuristic', 'Holt heuristic (EHI)')}</span>
-                <span>{t('predictions.r2', 'R²: {value}', { value: fmt(pred.rSquared || 0) })}</span>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      {/* 30-Day Outlook Chart */}
-      {monthlyData.length > 0 && (
-        <Card hover={false} className="mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <SectionTitle>
-              <span className="flex items-center gap-2">
-                <CalendarDays size={18} className="text-[var(--violet)]" />
-                {t('predictions.outlook.title', '30-Day EHI Outlook')}
-              </span>
-            </SectionTitle>
-            <div className="flex items-center gap-3 text-[10px]">
-              <span className="flex items-center gap-1"><span className="w-2.5 h-1 rounded-full bg-[var(--violet)]" /> {t('predictions.outlook.projection', 'Daily projection')}</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-2 rounded-sm bg-[var(--violet)]/20" /> {t('predictions.outlook.confidence', 'Expanding confidence')}</span>
-            </div>
-          </div>
-          <div className="h-56">
+      <Section
+        title={t('predictions.chart.title', 'EHI Forecast Visualization')}
+        desc={<span className="flex flex-wrap items-center gap-3 text-[10px]">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[var(--emerald)]" /> {t('predictions.chart.actual', 'Actual')}</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[var(--cyan)]" /> {t('predictions.chart.predicted', 'Predicted')}</span>
+          <span className="flex items-center gap-1"><span className="h-1 w-3 rounded bg-[var(--cyan)]/20" /> {t('predictions.chart.confidence', 'Confidence')}</span>
+        </span>}
+      >
+        <Panel className="pt-4">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={monthlyData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-                <ChartAreaGradient id="monthlyGrad" from="#8b5cf6" to="#8b5cf6" />
+              <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                <ChartAreaGradient id="predGradient" from="#06b6d4" to="#06b6d4" />
                 <ChartGrid />
-                <XAxis dataKey="day" tick={CHART_TICK} axisLine={false} tickLine={false} tickFormatter={(d: number) => `D+${d}`} />                <YAxis domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
+                <XAxis dataKey="time" tick={CHART_TICK} axisLine={false} tickLine={false} />
+                <YAxis domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
                 <Tooltip
                   content={<ChartTooltip />}
                   cursor={CHART_CURSOR}
@@ -409,17 +342,96 @@ function PredictionsContent() {
                     if (value == null) return ['—', name];
                     return [fmt(value), name];
                   }) as any}
-                  labelFormatter={((d: number) => t('predictions.outlook.day', 'Day {day}', { day: String(d) })) as any}
-                />                <Area type="monotone" dataKey="upper" stroke="none" fill="url(#monthlyGrad)" fillOpacity={0.25} connectNulls={false} />
-                <Area type="monotone" dataKey="lower" stroke="none" fill="var(--bg-0)" connectNulls={false} />
-                <Line type="monotone" dataKey="predicted" stroke="#8b5cf6" strokeWidth={2.5} dot={false} connectNulls={false} name={t('predictions.series.ehi', 'EHI')} />
+                />
+                <ReferenceLine x={history.length} stroke="var(--text-disabled)" strokeDasharray="5 5" label={{ value: t('predictions.chart.now', 'Now'), fill: 'var(--text-tertiary)', fontSize: 10 }} />
+                {anomalyIdx.map(idx => (
+                  <ReferenceDot key={idx} x={idx + 1} y={history[idx]} r={4.5} fill="var(--rose)" stroke="var(--bg-0)" strokeWidth={1.5} />
+                ))}
+                <Line type="natural" dataKey="actual" stroke="#10b981" strokeWidth={2.5} dot={false} connectNulls={false} name={t('predictions.chart.actual', 'Actual')} />
+                <Line type="natural" dataKey="predicted" stroke="#06b6d4" strokeWidth={2.5} strokeDasharray="5 5" dot={false} connectNulls={false} name={t('predictions.chart.predicted', 'Predicted')} />
+                <Area type="natural" dataKey="upper" stroke="none" fill="url(#predGradient)" connectNulls={false} />
+                <Area type="natural" dataKey="lower" stroke="none" fill="var(--bg-0)" connectNulls={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-3 text-[10px] text-[var(--text-tertiary)]">
-            {t('predictions.outlook.note', '30-day projection trained on {count} real EHI readings. Confidence narrows near-term and widens with horizon — treat month-end values as a directional trend, not an exact number.', { count: history.length })}
-          </p>
-        </Card>
+        </Panel>
+      </Section>
+
+      {/* Prediction horizons — heuristic EHI outlooks, clearly labeled experimental (C2/F-09) */}
+      <Section
+        title="EHI outlook"
+        desc={t('predictions.heuristic.disclosure', 'Experimental outlook: these EHI projections are computed by a local Holt linear-trend heuristic on your reading history — project-specific and not a validated forecast. Confidence and R² describe the heuristic\'s own backtest fit, not calibrated uncertainty.')}
+      >
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-4">
+          {predictions.map((pred, idx) => (
+            <div key={idx} className="bg-[var(--bg-0)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">{pred.icon}{pred.horizon}</div>
+                <Pill tone="amber">{t('predictions.badge.experimental', 'Experimental outlook')}</Pill>
+              </div>
+              <div className="mt-3 flex items-center gap-4">
+                <ProgressRing value={pred.confidence} size={56} strokeWidth={5} accent="emerald" />
+                <div className="flex items-baseline gap-2">
+                  <div className="text-4xl font-semibold tabular-nums tracking-tight text-[var(--text-primary)]">{fmt(pred.value)}</div>
+                  <div className="text-base font-semibold text-[var(--emerald)]">{t('predictions.ehiLabel', 'EHI')}</div>
+                </div>
+              </div>
+              <div className="mt-5">
+                <div className="mb-1.5 flex justify-between text-xs">
+                  <span className="text-[var(--text-secondary)]">{t('predictions.label.confidence')}</span>
+                  <span className="font-mono font-semibold text-[var(--emerald)]">{fmt(pred.confidence)}%</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className="h-full rounded-full transition-all duration-500" style={{ background: 'linear-gradient(90deg, var(--emerald), var(--cyan))', width: `${pred.confidence}%` }} />
+                </div>
+                <div className="mt-2 text-xs text-[var(--text-tertiary)]">±{fmt(pred.uncertainty)} {t('predictions.label.uncertainty')}</div>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-[10px] text-[var(--text-tertiary)]">
+                <span>{t('predictions.method.heuristic', 'Holt heuristic (EHI)')}</span>
+                <span>{t('predictions.r2', 'R²: {value}', { value: fmt(pred.rSquared || 0) })}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* 30-Day Outlook Chart */}
+      {monthlyData.length > 0 && (
+        <Section
+          title={<span className="flex items-center gap-2"><CalendarDays size={18} className="text-[var(--violet)]" /> {t('predictions.outlook.title', '30-Day EHI Outlook')}</span>}
+          desc={<span className="flex flex-wrap items-center gap-3 text-[10px]">
+            <span className="flex items-center gap-1"><span className="h-1 w-2.5 rounded-full bg-[var(--violet)]" /> {t('predictions.outlook.projection', 'Daily projection')}</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-[var(--violet)]/20" /> {t('predictions.outlook.confidence', 'Expanding confidence')}</span>
+          </span>}
+        >
+          <Panel className="pt-4">
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={monthlyData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                  <ChartAreaGradient id="monthlyGrad" from="#8b5cf6" to="#8b5cf6" />
+                  <ChartGrid />
+                  <XAxis dataKey="day" tick={CHART_TICK} axisLine={false} tickLine={false} tickFormatter={(d: number) => `D+${d}`} />
+                  <YAxis domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    content={<ChartTooltip />}
+                    cursor={CHART_CURSOR}
+                    formatter={((value: number, name: string) => {
+                      if (value == null) return ['—', name];
+                      return [fmt(value), name];
+                    }) as any}
+                    labelFormatter={((d: number) => t('predictions.outlook.day', 'Day {day}', { day: String(d) })) as any}
+                  />
+                  <Area type="monotone" dataKey="upper" stroke="none" fill="url(#monthlyGrad)" fillOpacity={0.25} connectNulls={false} />
+                  <Area type="monotone" dataKey="lower" stroke="none" fill="var(--bg-0)" connectNulls={false} />
+                  <Line type="monotone" dataKey="predicted" stroke="#8b5cf6" strokeWidth={2.5} dot={false} connectNulls={false} name={t('predictions.series.ehi', 'EHI')} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="mt-3 text-[10px] text-[var(--text-tertiary)]">
+              {t('predictions.outlook.note', '30-day projection trained on {count} real EHI readings. Confidence narrows near-term and widens with horizon — treat month-end values as a directional trend, not an exact number.', { count: history.length })}
+            </p>
+          </Panel>
+        </Section>
       )}
 
       <ModelExplainabilityPanel
@@ -434,39 +446,31 @@ function PredictionsContent() {
         trend={trendInfo ?? undefined}
       />
 
-      <Card hover={false} className="mt-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-          <div className="text-[var(--text-secondary)]">
-            {t('predictions.label.currentEhi')}{' '}
-            <span className="font-bold text-[var(--emerald)]">{fmt(data.ehi)}</span> →{' '}
-            {t('predictions.summary.models', 'Models predict based on {count} real readings from PostgreSQL.', { count: history.length })}
+      <Section title="Reading">
+        <Panel>
+          <div className="flex flex-col justify-between gap-3 text-sm sm:flex-row sm:items-center">
+            <div className="text-[var(--text-secondary)]">
+              {t('predictions.label.currentEhi')}{' '}
+              <span className="font-semibold text-[var(--emerald)]">{fmt(data.ehi)}</span> →{' '}
+              {t('predictions.summary.models', 'Models predict based on {count} real readings from PostgreSQL.', { count: history.length })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {trendInfo && <TrendBadge direction={trendInfo.direction} magnitude={trendInfo.magnitude} />}
+              {anomalyIdx.length > 0 && <Pill tone="rose"><Activity size={11} /> {anomalyIdx.length} {anomalyIdx.length > 1 ? t('predictions.anomalies', 'anomalies') : t('predictions.anomaly', 'anomaly')}</Pill>}
+              <Pill tone="emerald">{t('predictions.badge.realData')}</Pill>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {trendInfo && <TrendBadge direction={trendInfo.direction} magnitude={trendInfo.magnitude} />}
-            {anomalyIdx.length > 0 && <Pill tone="rose"><Activity size={11} /> {anomalyIdx.length} {anomalyIdx.length > 1 ? t('predictions.anomalies', 'anomalies') : t('predictions.anomaly', 'anomaly')}</Pill>}
-            <Pill tone="emerald">{t('predictions.badge.realData')}</Pill>
-          </div>
-        </div>
-      </Card>
+        </Panel>
+      </Section>
 
       {validationResults.length > 0 && (
-        <Card hover={false} className="mt-5">
-          <SectionTitle>{t('predictions.accuracy.title')}</SectionTitle>
-          <div className="grid md:grid-cols-3 gap-4 text-sm grid-entrance">
-            <div>
-              <div className="text-[var(--text-tertiary)]">{t('predictions.label.averageError')}</div>
-              <div className="text-2xl font-bold tracking-tighter mt-1">{fmt(avgError)}</div>
-            </div>
-            <div>
-              <div className="text-[var(--text-tertiary)]">{t('predictions.label.accuracyScore')}</div>
-              <div className="text-2xl font-bold tracking-tighter mt-1 text-[var(--emerald)]">{fmt(accuracyScore)}%</div>
-            </div>
-            <div>
-              <div className="text-[var(--text-tertiary)]">{t('predictions.label.testsRun')}</div>
-              <div className="text-2xl font-bold tracking-tighter mt-1">{fmt(validationResults.length)}</div>
-            </div>
-          </div>
-        </Card>
+        <Section title={t('predictions.accuracy.title')}>
+          <Facts items={[
+            [t('predictions.label.averageError'), fmt(avgError)],
+            [t('predictions.label.accuracyScore'), <span key="a" className="text-[var(--emerald)]">{fmt(accuracyScore)}%</span>],
+            [t('predictions.label.testsRun'), fmt(validationResults.length)],
+          ]} />
+        </Section>
       )}
     </div>
   );

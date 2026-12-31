@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Sun, Moon } from 'lucide-react';
 
+/**
+ * Theme switch (Tidal Ink shell).
+ * Keeps PERN's existing data-theme contract: `[data-theme="dark"|"light"]`
+ * on <html>, persisted in localStorage under `pern_theme`.
+ */
 const STORAGE_KEY = 'pern_theme';
 
 function getSystemTheme(): 'light' | 'dark' {
@@ -22,17 +27,12 @@ export default function ThemeToggle() {
     localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
-  const toggle = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'));
+  const toggle = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+  const next = theme === 'dark' ? 'light' : 'dark';
 
   return (
-    <button
-      onClick={toggle}
-      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] transition-colors text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-hover)]"
-      aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-      title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-    >
-      {theme === 'dark' ? <Sun size={14} className="opacity-70" /> : <Moon size={14} className="opacity-70" />}
-      <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+    <button type="button" onClick={toggle} className="icon-btn" aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}>
+      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
     </button>
   );
 }

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "kind": "retrain_history",
+  "updated_at": "2026-12-23T18:40:06.986765+00:00",
+  "entries": [
+    {
+      "ts": "2026-12-23T18:40:06.809660+00:00",
+      "model_id": "nasa_power_t2m_h1_ridge",
+      "run_id": "run_545ddbc0fb01e625",
+      "decision": "rejected",
+      "metrics": {
+        "mae": 1.0187,
+        "rmse": 1.3217,
+        "bias": 0.5409,
+        "mase": 0.5196,
+        "r2": 0.9471
+      },
+      "notes": "locked-test RMSE worse than persistence baseline"
+    },
+    {
+      "ts": "2026-12-23T18:40:06.985080+00:00",
+      "model_id": "nasa_power_t2m_h1_random_forest",
+      "run_id": "run_545ddbc0fb01e625",
+      "decision": "skipped",
+      "metrics": {
+        "mae": 0.8983,
+        "rmse": 1.2018,
+        "bias": 0.1942,
+        "mase": 0.4582,
+        "r2": 0.9563
+      },
+      "notes": "not selected by the pre-registered calibration-RMSE rule"
+    }
+  ]
+}

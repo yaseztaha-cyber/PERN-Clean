@@ -22,6 +22,7 @@ const {
   buildReadingMatrix,
 } = require('./analysis-engine');
 const { searchReferences } = require('./ai-references');
+const interpretation = require('./environmental-interpretation');
 
 const COMPLIANCE_KEYS = new Set(['pm25', 'pm10', 'no2', 'so2', 'o3', 'co']);
 
@@ -117,11 +118,21 @@ function suggestFollowups(intents, ctx) {
   return unique.slice(0, 4);
 }
 
-async function gatherContext({ deviceId, limit = 60, lat, lng, countryCode }) {
+async function gatherContext({ deviceId, limit = 60, lat, lng, countryCode, includeExternal = false }) {
   const rows = deviceId
     ? await db.getDeviceReadings(deviceId, limit)
     : await db.getRecentReadings(limit);
   const rowsSafe = Array.isArray(rows) ? rows : [];
+
+  // Persisted multi-source evidence (provenance-labelled), fetched only when
+  // the caller path is an AI answer that must distinguish measurements from
+  // models/forecasts. Never taken from client input.
+  let externalEvidence = [];
+  if (includeExternal) {
+    try {
+      externalEvidence = await interpretation.latestEvidenceDigest();
+    } catch { externalEvidence = []; }
+  }
 
   // Optional DB helpers: a missing method or a rejected query must degrade to
   // an empty list, never abort the whole context build (a bare
@@ -133,6 +144,12 @@ async function gatherContext({ deviceId, limit = 60, lat, lng, countryCode }) {
   try {
     alerts = typeof db.getAlerts === 'function' ? (await db.getAlerts(undefined, 20)) || [] : [];
   } catch { alerts = []; }
+
+  let activeRules = 0;
+  try {
+    const rules = typeof db.getAutomationRules === 'function' ? (await db.getAutomationRules()) || [] : [];
+    activeRules = rules.filter((r) => r && r.enabled !== false).length;
+  } catch { activeRules = 0; }
 
   const current = latestReadings(rowsSafe);
   const matrix = buildReadingMatrix(rowsSafe);
@@ -195,7 +212,43 @@ async function gatherContext({ deviceId, limit = 60, lat, lng, countryCode }) {
     compliance,
     alerts: Array.isArray(alerts) ? alerts.slice(0, 10) : [],
     confidence: confidence.overall,
+    externalEvidence,
+    evidenceClasses: interpretation.EVIDENCE_CLASSES,
+    activeRules,
   };
+}
+
+// Topics the device-reading copilot context cannot answer about. When a
+// question asks for one of these and the matching data is absent from ctx,
+// the answer must say so explicitly instead of substituting a health
+// summary or letting the LLM improvise. Satellite/NDVI products live in the
+// environmental investigation/brief surfaces (stated location + window),
+// not in this device context.
+const UNSUPPORTED_TOPICS = [
+  { re: /\b(ndvi|evi|savi|lai)\b/i, label: 'vegetation indices (NDVI/EVI/SAVI/LAI)', keys: [], need: 'a satellite vegetation product for a stated location and window (environmental brief/investigation)' },
+  { re: /\b(satellite|sentinel|firms|thermal anomal)/i, label: 'satellite products or detections', keys: [], need: 'a satellite product queried for a stated location and window (environmental brief/investigation)' },
+  { re: /\bsoil moisture\b/i, label: 'soil moisture', keys: ['sm'], need: 'a soil-moisture sensor reading in the live device data' },
+  { re: /\bozone\b|\bo3\b/i, label: 'ozone (O3)', keys: ['o3'], need: 'an ozone sensor reading in the live device data' },
+  { re: /\b(rainfall|precipitation|will it rain|rain tomorrow)\b/i, label: 'rainfall / precipitation', keys: ['precip', 'precipitation', 'rf'], need: 'a precipitation sensor or a weather-product observation for the location and window (environmental brief/investigation)' },
+  { re: /\b(model accuracy|mae|rmse|mase|validation score|how accurate is the (forecast|model))\b/i, label: 'forecast model accuracy metrics', keys: [], need: 'benchmark metrics from a locked-holdout evaluation, which this live-data context does not carry' },
+];
+
+function cannotAnswerNote(question, ctx) {
+  const q = String(question || '');
+  const currentKeys = new Set(Object.keys(ctx?.current || {}).map((k) => String(k).toLowerCase()));
+  for (const topic of UNSUPPORTED_TOPICS) {
+    if (!topic.re.test(q)) continue;
+    if (topic.keys.some((k) => currentKeys.has(k))) continue;
+    // External digest evidence may carry the parameter; only claim
+    // "cannot answer" when it is absent there too.
+    const extParams = new Set((ctx?.externalEvidence || []).flatMap((e) => (e.parameters || []).map((p) => String(p.name || '').toLowerCase())));
+    if (topic.keys.some((k) => extParams.has(k))) continue;
+    return `I cannot answer that from the available live device data: ${topic.label} is not present in the current monitoring context. Needed to answer: ${topic.need}.`;
+  }
+  if (/\b(tomorrow|next week|next month)\b/i.test(q) && /\b(what|will|level|value|reading|temperature|pm|rain)\b/i.test(q)) {
+    return 'I cannot give an exact future measurement: this context contains observations and trends only. Needed to answer: a forecast for the stated variable, location and horizon, labelled as model output rather than a measurement.';
+  }
+  return null;
 }
 
 function deterministicAnswer(question, ctx) {
@@ -213,6 +266,9 @@ function deterministicAnswer(question, ctx) {
 
   const formatSensor = (label, value, unit) => `${label} ${value}${unit ? ` ${unit}` : ''}`;
   const worst = ctx.assessments.filter(a => a.level !== 'normal');
+
+  const cannotAnswer = cannotAnswerNote(question, ctx);
+  if (cannotAnswer) parts.push(cannotAnswer);
 
   // ── Intent-driven answers (deterministic, grounded) ──
   if (intents.includes('greeting')) {
@@ -361,12 +417,59 @@ function deterministicAnswer(question, ctx) {
   };
 }
 
+/**
+ * Render persisted multi-source evidence for an LLM prompt. Every line is
+ * labelled with its provenance class so the model cannot present a model,
+ * forecast or estimate as a measurement.
+ */
+function externalEvidencePrompt(list) {
+  if (!Array.isArray(list) || list.length === 0) return 'External PERN evidence: none loaded.';
+  const lines = list.map((e) => {
+    const params = (e.parameters || [])
+      .map((p) => `${p.name}=${p.value}${p.unit ? ` ${p.unit}` : ''}`)
+      .join(', ');
+    const scope = e.geo_scope ? ` (${e.geo_scope})` : '';
+    const when = e.observed_date ? ` observed ${e.observed_date}` : '';
+    return `- [${e.source_class}] ${e.source}${scope}${when}: ${params}`;
+  });
+  return `External PERN evidence (persisted; classes are not interchangeable and none of these is a device measurement):\n${lines.join('\n')}`;
+}
+
+/**
+ * Every number the LLM is allowed to quote: values actually present in the
+ * deterministic context (latest readings, assessments, series stats,
+ * anomalies, compliance figures, counts, health score and persisted
+ * external-evidence digest values). The scale constant for the health
+ * score is allowed only as that scale reference.
+ */
+function allowedNumbersForContext(ctx) {
+  const out = [];
+  const push = (v) => { const n = Number(v); if (Number.isFinite(n)) out.push(n); };
+  Object.values(ctx?.current || {}).forEach(push);
+  (ctx?.assessments || []).forEach((a) => push(a.value));
+  (ctx?.stats || []).forEach((s) => { push(s.avg); push(s.min); push(s.max); push(s.latest); push(s.slope); push(s.r2); });
+  (ctx?.anomalies || []).forEach((a) => { push(a.value); push(a.zScore); });
+  push(ctx?.healthScore); push(ctx?.deviceCount); push(ctx?.readingCount);
+  push((ctx?.assessments || []).length); push((ctx?.stats || []).length);
+  push((ctx?.anomalies || []).length); push((ctx?.alerts || []).length);
+  const exceedances = ctx?.compliance?.exceedances || [];
+  exceedances.forEach((e) => { push(e.value); push(e.limit); push(e.exceeded_by); });
+  push(exceedances.length);
+  (ctx?.externalEvidence || []).forEach((e) => (e.parameters || []).forEach((p) => push(p.value)));
+  if (ctx?.healthScore != null) out.push(100);
+  return out;
+}
+
+function unbackedNumbersInAnswer(answer, ctx) {
+  return interpretation.unbackedNumbers(String(answer || ''), allowedNumbersForContext(ctx));
+}
+
 async function runCopilotImpl({ question, deviceId, limit = 60, lat, lng, countryCode } = {}) {
   if (!question || typeof question !== 'string' || question.trim().length < 3) {
     return { answer: 'Ask me a question about your monitoring data.', cited: [], tools: TOOLS, grounded: false, error: 'Question too short', followups: ['What is the current air quality status?', 'Are there any anomalies right now?'] };
   }
 
-  const ctx = await gatherContext({ deviceId, limit, lat, lng, countryCode });
+  const ctx = await gatherContext({ deviceId, limit, lat, lng, countryCode, includeExternal: true });
 
   // Always compute the deterministic ground truth first.
   const { answer: fallback, cited, followups } = deterministicAnswer(question, ctx);
@@ -386,13 +489,23 @@ Anomalies: ${JSON.stringify(ctx.anomalies)}
 Compliance (${ctx.compliance.framework}): ${JSON.stringify(ctx.compliance)}
 Recent alerts: ${JSON.stringify(ctx.alerts.slice(0, 5))}
 Health score: ${ctx.healthScore} (risk ${ctx.riskLevel})
+${externalEvidencePrompt(ctx.externalEvidence)}
 Base every claim on these facts only.`;
 
   const hasData = ctx.readingCount > 0;
   let llm = null;
+  let llmRejected = false;
+  let unbackedNumbers = [];
   if (hasData) {
     const { data, meta } = await callJSON({ system: systemPrompt, user: userPrompt, temperature: 0.2, maxTokens: 400 });
-    if (!meta.error && data?.answer) llm = data;
+    if (!meta.error && data?.answer) {
+      // Evidence guard: narration is accepted only when every number it
+      // quotes already exists in the deterministic context. An invented
+      // measurement/metric/standard falls back to the grounded answer.
+      const bad = unbackedNumbersInAnswer(data.answer, ctx);
+      if (bad.length) { llmRejected = true; unbackedNumbers = bad; }
+      else llm = data;
+    }
   }
 
   return {
@@ -400,6 +513,7 @@ Base every claim on these facts only.`;
     question,
     answer: llm?.answer || fallback,
     confidence: llm?.confidence ?? null,
+    ...(llmRejected ? { llm_rejected: true, unbacked_numbers: unbackedNumbers, rejection_reason: 'LLM narration contained numbers absent from the live context; deterministic answer returned instead.' } : {}),
     grounded: Boolean(ctx.readingCount),
     deterministic: !llm,
     tools: TOOLS,
@@ -446,7 +560,7 @@ async function buildLiveContext(input = {}) {
     tb: s.tb,
     physical: { ...ctx.current },
     connectedDevices: ctx.deviceCount || 'N/A',
-    activeRules: 0,
+    activeRules: ctx.activeRules || 0,
     actuatorsRunning: 'None',
     location: input.location || 'Unknown',
     lat: input.lat,
@@ -461,6 +575,8 @@ async function buildLiveContext(input = {}) {
       alerts: ctx.alerts,
       stats: ctx.stats.slice(0, 10),
       statuses: ctx.assessments.map(a => ({ sensor: a.sensor, label: a.label, level: a.level, value: a.value, unit: a.unit })),
+      externalEvidence: ctx.externalEvidence || [],
+      evidenceClasses: ctx.evidenceClasses || {},
     },
   };
 }
@@ -482,7 +598,7 @@ async function streamCopilot({ onChunk, ...rest } = {}) {
     return short;
   }
 
-  const ctx = await gatherContext(rest);
+  const ctx = await gatherContext({ ...rest, includeExternal: true });
   const { answer: fallback, cited, followups } = deterministicAnswer(rest.question, ctx);
 
   // Stream the deterministic ground truth immediately — no LLM wait.
@@ -505,12 +621,19 @@ Anomalies: ${JSON.stringify(ctx.anomalies)}
 Compliance (${ctx.compliance.framework}): ${JSON.stringify(ctx.compliance)}
 Recent alerts: ${JSON.stringify(ctx.alerts.slice(0, 5))}
 Health score: ${ctx.healthScore} (risk ${ctx.riskLevel})
+${externalEvidencePrompt(ctx.externalEvidence)}
 Base every claim on these facts only.`;
 
   let llm = null;
+  let llmRejected = false;
+  let unbackedNumbers = [];
   if (ctx.readingCount > 0) {
     const { data, meta } = await callJSON({ system: systemPrompt, user: userPrompt, temperature: 0.2, maxTokens: 400 });
-    if (!meta.error && data?.answer) llm = data;
+    if (!meta.error && data?.answer) {
+      const bad = unbackedNumbersInAnswer(data.answer, ctx);
+      if (bad.length) { llmRejected = true; unbackedNumbers = bad; }
+      else llm = data;
+    }
   }
 
   return {
@@ -518,6 +641,7 @@ Base every claim on these facts only.`;
     question: rest.question,
     answer: llm?.answer || fallback,
     confidence: llm?.confidence ?? null,
+    ...(llmRejected ? { llm_rejected: true, unbacked_numbers: unbackedNumbers, rejection_reason: 'LLM narration contained numbers absent from the live context; deterministic answer returned instead.' } : {}),
     grounded: Boolean(ctx.readingCount),
     deterministic: !llm,
     tools: TOOLS,
@@ -537,4 +661,4 @@ Base every claim on these facts only.`;
   };
 }
 
-module.exports = { runCopilot, streamCopilot, gatherContext, buildLiveContext, deterministicAnswer, detectIntents, TOOLS };
+module.exports = { runCopilot, streamCopilot, gatherContext, buildLiveContext, deterministicAnswer, detectIntents, externalEvidencePrompt, cannotAnswerNote, allowedNumbersForContext, unbackedNumbersInAnswer, TOOLS };

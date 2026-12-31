@@ -6,7 +6,29 @@
  */
 const logger = require('../../utils/logger');
 
-const API_KEY = process.env.WAQI_API_KEY || '';
+// Read at call time so env changes (tests, config reload) take effect and a
+// missing key is never cached as configured.
+function _apiKey() {
+  return String(process.env.WAQI_API_KEY || '').trim();
+}
+
+// WAQI uses "-" (and occasionally other non-numeric sentinels) for unavailable
+// values. Only finite numbers may pass through — never a sentinel string.
+function _finiteNumber(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function configStatus() {
+  return _apiKey()
+    ? { configured: true, apiKeyEnv: 'WAQI_API_KEY' }
+    : {
+      configured: false,
+      apiKeyEnv: 'WAQI_API_KEY',
+      reason: 'WAQI_API_KEY is not set; live WAQI requests cannot be made',
+    };
+}
 
 function _simulate(lat, lng) {
   const urbanFactor = Math.min(1, Math.max(0.1,
@@ -52,19 +74,51 @@ function _normalize(raw) {
  * measurements; WAQI reports wind in m/s (aqicn.org display convention).
  */
 function _iaqi(iaqi, key, unit) {
-  return iaqi[key] && iaqi[key].v != null ? { value: iaqi[key].v, unit } : null;
+  const n = _finiteNumber(iaqi[key]?.v);
+  return n === null ? null : { value: n, unit };
+}
+
+function _parseTime(d) {
+  const iso = d?.time?.iso;
+  if (iso && Number.isFinite(Date.parse(iso))) {
+    return { timestamp: new Date(iso).toISOString(), observed_at: new Date(iso).toISOString(), time_precision: 'hour' };
+  }
+  const s = d?.time?.s;
+  // time.s is station-local wall time with no offset of its own; WAQI carries
+  // the offset separately in time.tz (e.g. "+02:00"). Appending "Z" would
+  // silently shift observed_at by the station offset — apply tz when present
+  // and valid, otherwise report unknown rather than fabricating UTC.
+  const tz = String(d?.time?.tz || '').trim();
+  if (s && /^[+-]\d{2}:\d{2}$/.test(tz) && /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}$/.test(String(s).trim())) {
+    const parsed = `${String(s).trim().replace(' ', 'T')}${tz}`;
+    if (Number.isFinite(Date.parse(parsed))) {
+      const iso = new Date(parsed).toISOString();
+      return { timestamp: iso, observed_at: iso, time_precision: 'hour' };
+    }
+  }
+  return { timestamp: null, observed_at: null, time_precision: 'unknown' };
 }
 
 function _mapFeed(d) {
   const iaqi = d.iaqi || {};
+  const t = _parseTime(d);
+  const idxNumber = _finiteNumber(d.idx);
+  const stationId = idxNumber === null ? null : String(idxNumber);
   return {
+    station_id: stationId,
+    source_id: stationId ? `waqi_${stationId}` : undefined,
+    // Headline `aqi` is the max IAQI across pollutants; which pollutant drives
+    // it is dominentpol (WAQI's spelling). Carried so consumers never assume
+    // the headline AQI (or any iaqi value) is a PM2.5 concentration.
+    dominant_pollutant: typeof d.dominentpol === 'string' && d.dominentpol.trim() ? d.dominentpol.trim() : null,
+    ...(t.timestamp ? { timestamp: t.timestamp, observed_at: t.observed_at, time_precision: t.time_precision } : {}),
     pm25: _iaqi(iaqi, 'pm25', 'iaqi'),
     pm10: _iaqi(iaqi, 'pm10', 'iaqi'),
     o3: _iaqi(iaqi, 'o3', 'iaqi'),
     no2: _iaqi(iaqi, 'no2', 'iaqi'),
     so2: _iaqi(iaqi, 'so2', 'iaqi'),
     co: _iaqi(iaqi, 'co', 'iaqi'),
-    aqi: d.aqi ?? null,
+    aqi: _finiteNumber(d.aqi),
     temperature: _iaqi(iaqi, 't', 'C'),
     humidity: _iaqi(iaqi, 'h', '%'),
     pressure: _iaqi(iaqi, 'p', 'hPa'),
@@ -73,12 +127,13 @@ function _mapFeed(d) {
 }
 
 async function fetchByGeo(lat, lng) {
-  if (!API_KEY) {
+  const key = _apiKey();
+  if (!key) {
     logger.debug('[WAQI] No API key, using simulated data');
-    return _normalize(_simulate(lat, lng));
+    return { ..._normalize(_simulate(lat, lng)), simulation_reason: 'WAQI_API_KEY is not set' };
   }
   try {
-    const res = await fetch(`https://api.waqi.info/feed/geo:${lat};${lng}/?token=${API_KEY}`, {
+    const res = await fetch(`https://api.waqi.info/feed/geo:${lat};${lng}/?token=${key}`, {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`WAQI HTTP ${res.status}`);
@@ -87,24 +142,25 @@ async function fetchByGeo(lat, lng) {
     const d = body.data;
     // Provider station coordinates/identity, not the requested point.
     return {
-      latitude: d.city?.geo?.[0] ?? null,
-      longitude: d.city?.geo?.[1] ?? null,
+      latitude: _finiteNumber(d.city?.geo?.[0]),
+      longitude: _finiteNumber(d.city?.geo?.[1]),
       station_name: d.city?.name || null,
       ..._mapFeed(d),
     };
   } catch (err) {
     logger.warn('[WAQI] fetch failed, falling back to simulation', { error: err.message });
-    return _normalize(_simulate(lat, lng));
+    return { ..._normalize(_simulate(lat, lng)), simulation_reason: err.message };
   }
 }
 
 async function fetchByCity(city) {
+  const key = _apiKey();
   // B6: no-key / failure previously redirected to Cairo coordinates, silently
   // simulating Cairo for arbitrary cities. Simulate neutrally with no
   // coordinates instead (a city's real coords are unknown offline).
-  if (!API_KEY) return _normalize(_simulate(NaN, NaN));
+  if (!key) return { ..._normalize(_simulate(NaN, NaN)), simulation_reason: 'WAQI_API_KEY is not set' };
   try {
-    const res = await fetch(`https://api.waqi.info/feed/${encodeURIComponent(city)}/?token=${API_KEY}`, {
+    const res = await fetch(`https://api.waqi.info/feed/${encodeURIComponent(city)}/?token=${key}`, {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`WAQI HTTP ${res.status}`);
@@ -112,14 +168,14 @@ async function fetchByCity(city) {
     if (body.status !== 'ok' || !body.data) throw new Error(`WAQI status: ${body.status}`);
     const d = body.data;
     return {
-      latitude: d.city?.geo?.[0] ?? null,
-      longitude: d.city?.geo?.[1] ?? null,
+      latitude: _finiteNumber(d.city?.geo?.[0]),
+      longitude: _finiteNumber(d.city?.geo?.[1]),
       station_name: d.city?.name || null,
       ..._mapFeed(d),
     };
   } catch (err) {
     logger.warn('[WAQI] fetchByCity failed, simulating neutral values', { error: err.message });
-    return _normalize(_simulate(NaN, NaN));
+    return { ..._normalize(_simulate(NaN, NaN)), simulation_reason: err.message };
   }
 }
 
@@ -127,7 +183,8 @@ module.exports = {
   id: 'waqi',
   baseTrust: 0.85,
   frequencyMinutes: 15,
-  isConfigured: () => Boolean(API_KEY),
+  configStatus,
+  isConfigured: () => Boolean(_apiKey()),
   fetchByGeo,
   fetchByCity,
 };

@@ -8,15 +8,22 @@ metadata:
     app: pern
 data:
   NODE_ENV: "production"
-  PORT: "3000"
+  PORT: "3101"
   # Production must enforce authentication; demo mode must stay off.
   ENFORCE_AUTH: "true"
   DEMO_MODE: "false"
+  # Isolated database identity (mirrors .env.example). The backend refuses to
+  # start against the original PERN database; the fingerprint lives in the
+  # Secret because it is deployment-specific.
+  PERN_REQUIRED_DB_NAME: "pern_clean_dev"
+  PERN_ALLOW_FOREIGN_DB: "0"
   # External dependencies (see k8s/README.md): broker + database are expected
   # to be reachable at these hostnames.
   MQTT_BROKER: "mqtt://mqtt-broker:1883"
-  PERN_AI_URL: "http://pern-ai-service:8000"
+  PERN_AI_URL: "http://pern-ai-service:8013"
   PERN_AI_TIMEOUT_MS: "4000"
+  # Actuator realtime WebSocket (separate from the original instance).
+  ACTUATOR_WS_PORT: "8082"
   # Public origin of the deployment (adjust to the real hostname).
   ALLOWED_ORIGINS: "https://pern.example.com"
   NTFY_TOPIC: "pern-platform-alerts-2026"

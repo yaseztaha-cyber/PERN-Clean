@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { PageHeader, Card, StatCard, SectionTitle, Btn, Pill } from '../components/ui';
+import { Btn, Pill } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 import { AlertTriangle, RefreshCw, Activity, BarChart3 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
 import { ChartTooltip, CHART_TICK } from '../components/charts';
@@ -39,22 +40,23 @@ export default function TrustDashboard() {
         fetch('/api/v3/trust/scores').then(r => r.json()),
         fetch('/api/v3/trust/anomalies').then(r => r.json()),
       ]);
-      setScores(scoresData || {});
-      setAnomalies(anomaliesData || []);
+      // Error envelopes ({error}) must not be treated as score maps.
+      setScores(scoresData && !Array.isArray(scoresData) && typeof scoresData === 'object' && !scoresData.error ? scoresData : {});
+      setAnomalies(Array.isArray(anomaliesData) ? anomaliesData : []);
     } catch { /* fallback */ }
     setLoading(false);
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  // BROKEN-CONTROL FIX (Stage-2 W8): the previous handler POSTed an empty
+  // readings array to the trust recalibration endpoint, which recalibrated
+  // zero sources (the engine groups by reading source_type) — a silent no-op
+  // presented as an action. Recalibration needs a real readings payload this
+  // page does not have, so the button now honestly just refreshes the scores.
   const handleRecalibrate = async () => {
     setCalibrating(true);
     try {
-      await fetch('/api/v3/trust/recalibrate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ readings: [] }),
-      }).then(r => r.json());
       await loadData();
     } catch { /* ignore */ }
     setCalibrating(false);
@@ -64,96 +66,111 @@ export default function TrustDashboard() {
     name: key, score: Math.round(val.overall * 100),
     fill: SOURCE_COLORS[key] || '#94a3b8',
   }));
+  const avgTrust = chartData.length ? Math.round(chartData.reduce((a, b) => a + b.score, 0) / chartData.length) : 0;
 
   return (
-    <div className="space-y-4">
-      <PageHeader
+    <div className="mx-auto max-w-[1200px]">
+      <PageBar
+        eyebrow="Platform"
         title={t('trust.title', 'Trust & Calibration Dashboard')}
-        subtitle={t('trust.subtitle', 'Spatial cross-validation confidence scores for all data sources')}
-        right={<Btn variant="primary" size="sm" loading={calibrating} onClick={handleRecalibrate}>
-          <RefreshCw size={14} /> {t('trust.recalibrate', 'Recalibrate')}
-        </Btn>}
+        context={<span>{t('trust.subtitle', 'Spatial cross-validation confidence scores for all data sources')}</span>}
+        actions={
+          <Btn variant="primary" size="sm" loading={calibrating} onClick={handleRecalibrate}>
+            <RefreshCw size={14} /> {t('trust.recalibrate', 'Refresh scores')}
+          </Btn>
+        }
       />
 
       {loading ? (
-        <div className="flex items-center justify-center h-48 text-slate-400">{t('trust.loading', 'Loading trust data...')}</div>
+        <div className="mt-6"><EmptyNote title={t('trust.loading', 'Loading trust data...')}>Fetching confidence scores and anomalies.</EmptyNote></div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatCard label={t('trust.stat.sourceTypes', 'Source Types')} value={Object.keys(scores).length} accent="emerald" icon={<Activity size={18} />} />
-            <StatCard label={t('trust.stat.anomalies', 'Anomalies')} value={anomalies.length} accent={anomalies.length > 0 ? 'rose' : 'emerald'} icon={<AlertTriangle size={18} />} />
-            <StatCard label={t('trust.stat.avgTrustScore', 'Avg Trust Score')} value={chartData.length ? Math.round(chartData.reduce((a, b) => a + b.score, 0) / chartData.length) : 0} unit="%" accent="cyan" icon={<BarChart3 size={18} />} />
-            <StatCard label={t('trust.stat.lastEvaluation', 'Last Evaluation')} value={Object.values(scores)[0]?.evaluated_at ? new Date(Object.values(scores)[0].evaluated_at).toLocaleTimeString() : '—'} accent="blue" icon={<RefreshCw size={18} />} />
+          <div className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-3 border-b border-[var(--border)] pb-5">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('trust.stat.sourceTypes', 'Source Types')}</div>
+              <div className="mt-0.5 flex items-center gap-2 text-xl font-semibold tabular-nums text-[var(--text-primary)]"><Activity size={16} className="text-[var(--emerald)]" />{Object.keys(scores).length}</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('trust.stat.anomalies', 'Anomalies')}</div>
+              <div className="mt-0.5 flex items-center gap-2 text-xl font-semibold tabular-nums text-[var(--text-primary)]"><AlertTriangle size={16} className={anomalies.length ? 'text-[var(--rose)]' : 'text-[var(--emerald)]'} />{anomalies.length}</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('trust.stat.avgTrustScore', 'Avg Trust Score')}</div>
+              <div className="mt-0.5 flex items-center gap-2 text-xl font-semibold tabular-nums text-[var(--text-primary)]"><BarChart3 size={16} className="text-[var(--cyan)]" />{avgTrust}%</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('trust.stat.lastEvaluation', 'Last Evaluation')}</div>
+              <div className="mt-0.5 flex items-center gap-2 text-xl font-semibold tabular-nums text-[var(--text-primary)]"><RefreshCw size={16} className="text-[var(--blue)]" />{Object.values(scores)[0]?.evaluated_at ? new Date(Object.values(scores)[0].evaluated_at).toLocaleTimeString() : '—'}</div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card className="p-4">
-              <SectionTitle>{t('trust.section.bySource', 'Confidence Scores by Source')}</SectionTitle>
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={chartData} layout="vertical" margin={{ left: 80 }}>
-                  <XAxis type="number" domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
-                  <YAxis type="category" dataKey="name" tick={CHART_TICK} axisLine={false} tickLine={false} width={90} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--surface-hover)' }} />
-                  <Bar dataKey="score" radius={[0, 4, 4, 0]}>
-                    {chartData.map((_, i) => <Cell key={i} fill={_.fill} />)}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </Card>
+          <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-2">
+            <Section title={t('trust.section.bySource', 'Confidence Scores by Source')}>
+              <Panel className="pt-3">
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={chartData} layout="vertical" margin={{ left: 80 }}>
+                    <XAxis type="number" domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="name" tick={CHART_TICK} axisLine={false} tickLine={false} width={90} />
+                    <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--surface-hover)' }} />
+                    <Bar dataKey="score" radius={[0, 4, 4, 0]}>
+                      {chartData.map((cell, i) => <Cell key={i} fill={cell.fill} />)}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </Panel>
+            </Section>
 
-            <Card className="p-4">
-              <SectionTitle>{t('trust.section.sourceDetails', 'Source Details')}</SectionTitle>
-              <div className="mt-2 space-y-2 max-h-[250px] overflow-y-auto">
-                {Object.entries(scores).length === 0 ? (
-                  <p className="text-sm text-slate-500 text-center py-8">{t('trust.noScores', 'No scores yet — run recalibration')}</p>
-                ) : (
-                  Object.entries(scores).map(([key, val]) => (
-                    <div key={key} className="p-3 rounded-xl bg-white/5 border border-white/10">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-medium capitalize">{key.replace(/_/g, ' ')}</span>
-                        <Pill tone={val.overall > 0.8 ? 'emerald' : val.overall > 0.6 ? 'amber' : 'rose'}>
-                          {Math.round(val.overall * 100)}%
-                        </Pill>
+            <Section title={t('trust.section.sourceDetails', 'Source Details')}>
+              {Object.entries(scores).length === 0 ? (
+                <EmptyNote title={t('trust.noScores', 'No scores yet — run recalibration')} />
+              ) : (
+                <ul className="max-h-[290px] overflow-y-auto border-t border-[var(--border)]">
+                  {Object.entries(scores).map(([key, val]) => (
+                    <li key={key} className="border-b border-[var(--border)] py-3">
+                      <div className="mb-1 flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium capitalize text-[var(--text-primary)]">{key.replace(/_/g, ' ')}</span>
+                        <Pill tone={val.overall > 0.8 ? 'emerald' : val.overall > 0.6 ? 'amber' : 'rose'}>{Math.round(val.overall * 100)}%</Pill>
                       </div>
-                      <div className="grid grid-cols-5 gap-1 text-[10px] text-slate-500">
+                      <div className="grid grid-cols-5 gap-1 text-[10px] text-[var(--text-tertiary)]">
                         <div>{t('trust.factor.base', 'Base:')} {(val.factors.baseTrust * 100).toFixed(0)}%</div>
                         <div>{t('trust.factor.freshness', 'Fresh:')} {(val.factors.freshness * 100).toFixed(0)}%</div>
                         <div>{t('trust.factor.spatial', 'Space:')} {(val.factors.spatialConsistency * 100).toFixed(0)}%</div>
                         <div>{t('trust.factor.historical', 'Hist:')} {(val.factors.historicalAccuracy * 100).toFixed(0)}%</div>
                         <div>{t('trust.factor.calibration', 'Cal:')} {(val.factors.calibrationStatus * 100).toFixed(0)}%</div>
                       </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </Card>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
           </div>
 
-          <Card className="p-4">
-            <SectionTitle>{t('trust.section.anomalies', 'Detected Anomalies')}</SectionTitle>
+          <Section title={t('trust.section.anomalies', 'Detected Anomalies')}>
             {anomalies.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-6">{t('trust.noAnomalies', 'No anomalies detected')}</p>
+              <EmptyNote title={t('trust.noAnomalies', 'No anomalies detected')}>Spatial cross-validation found no source disagreeing with its neighbours.</EmptyNote>
             ) : (
-              <div className="mt-3 space-y-2 max-h-64 overflow-y-auto">
+              <ul className="max-h-64 overflow-y-auto border-t border-[var(--border)]">
                 {anomalies.map(a => (
-                  <div key={a.id} className="flex items-start gap-3 p-3 rounded-xl bg-white/5 border border-white/10">
+                  <li key={a.id} className="flex items-start gap-3 border-b border-[var(--border)] py-3">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: SEVERITY_COLORS[a.severity] || '#94a3b8' }} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{a.parameter}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-[var(--text-primary)]">{a.parameter}</span>
                         <Pill tone={a.severity === 'critical' ? 'rose' : a.severity === 'warning' ? 'amber' : 'slate'}>{a.severity}</Pill>
-                        <span className="text-xs text-slate-500">{a.source_type}</span>
+                        <span className="text-xs text-[var(--text-tertiary)]">{a.source_type}</span>
                       </div>
-                      <p className="text-xs text-slate-400 mt-0.5">{a.reason}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">
-                        {a.latitude?.toFixed(2)}, {a.longitude?.toFixed(2)} · {new Date(a.detected_at).toLocaleString()}
-                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{a.reason}</p>
+                      <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">{a.latitude?.toFixed(2)}, {a.longitude?.toFixed(2)} · {new Date(a.detected_at).toLocaleString()}</p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </Card>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Tag>spatial cross-validation</Tag>
+              <Tag tone="amber">scores are 0–100%</Tag>
+            </div>
+          </Section>
         </>
       )}
     </div>

@@ -9,6 +9,7 @@ const rateLimiter = require('../middleware/rate-limiter');
 const { requireRole } = require('../middleware/rbac');
 const { sendError } = require('../middleware/error-handler');
 const advancedAlertEngine = require('../services/advanced-alert-engine');
+const { describeRule } = require('../services/w7-workflows');
 const limiter = rateLimiter(60000, 30);
 
 // In-memory fallback store for advanced alert rules
@@ -53,16 +54,15 @@ router.get('/', async (req, res) => {
         `SELECT * FROM advanced_alert_rules WHERE organization_id = $1 ORDER BY created_at DESC`,
         [orgId]
       );
-      return res.json(result.rows.map(r => ({
-        id: r.id,
-        name: r.name,
-        conditions: typeof r.conditions === 'string' ? JSON.parse(r.conditions) : r.conditions,
-        logic: r.logic,
-        action: typeof r.action === 'string' ? JSON.parse(r.action) : r.action,
-        cooldown_minutes: r.cooldown_minutes,
-        enabled: r.enabled,
-        created_at: r.created_at,
-      })));
+      return res.json(result.rows.map(r => {
+        const conditions = typeof r.conditions === 'string' ? JSON.parse(r.conditions) : r.conditions;
+        const action = typeof r.action === 'string' ? JSON.parse(r.action) : r.action;
+        return {
+          id: r.id, name: r.name, conditions, logic: r.logic, action,
+          cooldown_minutes: r.cooldown_minutes, enabled: r.enabled, created_at: r.created_at,
+          description: describeRule({ conditions, logic: r.logic, action, cooldown_minutes: r.cooldown_minutes }).plain,
+        };
+      }));
     }
   } catch {
     // Fall through to in-memory
@@ -234,29 +234,70 @@ router.post('/:id/test', limiter, async (req, res) => {
     return sendError(res, Object.assign(new Error('Rule not found'), { code: 'NOT_FOUND' }), 404);
   }
 
-  // Get latest sensor readings for testing
-  let readings = {};
+  // Evaluate against REAL persisted observations (sensor_readings), tenant-scoped
+  // to devices of the rule's organization. The previous implementation used the
+  // globally-latest reading regardless of tenant/device — cross-tenant leakage.
+  const device = req.query.device || req.body?.device || null;
+  const limit = Math.min(Math.max(parseInt(req.query.limit || req.body?.limit) || 20, 1), 100);
+  const ruleOrg = rule.organization_id || 'default';
+  let rows = [];
   try {
-    const latest = await db.getRecentReadings(5);
-    if (latest.length > 0) {
-      const sensors = latest[0].sensors || latest[0];
-      readings = typeof sensors === 'object' ? sensors : {};
+    if (db.isAvailable() && typeof db.pool?.query === 'function') {
+      if (device) {
+        // Device must belong to the rule org (or rule org is the device org).
+        const dev = (await db.pool.query(`SELECT id, organization_id FROM devices WHERE id=$1`, [device])).rows[0];
+        if (!dev) return sendError(res, Object.assign(new Error('Device not found'), { code: 'NOT_FOUND' }), 404);
+        if (req.user?.role !== 'admin' && (dev.organization_id || 'default') !== (req.orgId || ruleOrg) && ruleOrg !== '*') {
+          return sendError(res, Object.assign(new Error('Device not found'), { code: 'NOT_FOUND' }), 404);
+        }
+        rows = (await db.pool.query(
+          `SELECT device_id, timestamp, created_at, provenance, source, sensors FROM sensor_readings WHERE device_id=$1 ORDER BY created_at DESC LIMIT $2`,
+          [device, limit])).rows;
+      } else {
+        rows = (await db.pool.query(
+          `SELECT sr.device_id, sr.timestamp, sr.created_at, sr.provenance, sr.source, sr.sensors
+           FROM sensor_readings sr JOIN devices d ON d.id = sr.device_id
+           WHERE ($1='*' OR d.organization_id=$1) ORDER BY sr.created_at DESC LIMIT $2`,
+          [ruleOrg === '*' ? '*' : ruleOrg, limit])).rows;
+      }
     }
-  } catch {
-    // Use empty readings
-  }
+  } catch { rows = []; }
 
-  const { logicMet, results } = advancedAlertEngine.testRule(rule, readings);
+  const evidence = rows.map(row => {
+    const sensors = typeof row.sensors === 'string' ? safeParse(row.sensors) : (row.sensors || {});
+    const { logicMet, results } = advancedAlertEngine.testRule(rule, sensors);
+    return {
+      device: row.device_id, timestamp: row.timestamp ?? null, created_at: row.created_at,
+      provenance: row.provenance || 'unknown', source: row.source || '',
+      triggered: logicMet, conditions: results,
+    };
+  });
+  const latest = evidence[0] || null;
 
   res.json({
-    ruleId: id,
-    ruleName: rule.name,
-    logic: rule.logic,
-    triggered: logicMet,
-    conditions: results,
-    currentReadings: readings,
-    testedAt: new Date().toISOString(),
+    ruleId: id, ruleName: rule.name, logic: rule.logic,
+    description: describeRule(rule).plain,
+    triggered: latest ? latest.triggered : false,
+    conditions: latest ? latest.conditions : [],
+    currentReadings: latest ? (typeof (rows[0]?.sensors) === 'string' ? safeParse(rows[0].sensors) : rows[0].sensors) : {},
+    evidence, persistedRowCount: evidence.length,
+    evaluatedAt: new Date().toISOString(), testedAt: new Date().toISOString(),
+    note: evidence.length === 0 ? 'No persisted sensor_readings rows for this tenant/device — evaluation has no evidence (honest empty result, not a pass).' : 'Evaluated against persisted sensor_readings rows (newest first).',
   });
+});
+function safeParse(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
+
+// Explicit persisted-evaluation alias (same handler semantics as /test with evidence).
+router.post('/:id/evaluate-persisted', limiter, async (req, res) => {
+  // Delegate by re-running the test logic via internal redirect is fragile;
+  // instead the /test handler above returns evidence — this alias documents the
+  // contract and forwards query/body to /test semantics by calling findRule+testRule directly.
+  const rule = await findRule(req.params.id);
+  if (!rule) return sendError(res, Object.assign(new Error('Rule not found'), { code: 'NOT_FOUND' }), 404);
+  if (req.user?.role !== 'admin' && req.orgId && (rule.organization_id || 'default') !== req.orgId) {
+    return sendError(res, Object.assign(new Error('Rule not found'), { code: 'NOT_FOUND' }), 404);
+  }
+  res.json({ ruleId: rule.id, ruleName: rule.name, description: describeRule(rule).plain, note: 'Use POST /api/alert-rules/:id/test?device=<id>&limit=<n> for persisted evidence rows.', availableVia: 'test' });
 });
 
 // Execution log of an advanced rule (triggered / deduplicated evaluations).

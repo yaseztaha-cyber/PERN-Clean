@@ -129,7 +129,7 @@ async function fetchDailySeries(lat, lng, start, end) {
       { error: err.message });
     const rows = [];
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      rows.push(_normalize(lat, lng, new Date(d), _simulate(lat, lng)));
+      rows.push({ ..._normalize(lat, lng, new Date(d), _simulate(lat, lng)), simulation_reason: err.message });
     }
     return rows;
   }

@@ -1,30 +1,76 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
     extend: {
+      /**
+       * Tidal Ink design system (migrated from the approved UI reference).
+       * Colors resolve to --ds-* custom properties declared in src/index.css,
+       * so they follow the [data-theme] switch automatically. Only
+       * non-conflicting names are added here: default Tailwind palettes
+       * (amber, teal, cyan, rose, ...) are left intact for existing pages.
+       */
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'monospace'],
-        arabic: ['IBM Plex Sans Arabic', 'Segoe UI', 'sans-serif'],
+        sans: ['Geologica', 'Plex Arabic', 'Inter', 'system-ui', 'Segoe UI', 'sans-serif'],
+        mono: ['Spline Sans Mono', 'Plex Arabic', 'JetBrains Mono', 'ui-monospace', 'monospace'],
+        arabic: ['Plex Arabic', 'IBM Plex Sans Arabic', 'Segoe UI', 'sans-serif'],
+      },
+      fontWeight: {
+        normal: '330',
+        medium: '430',
+        semibold: '510',
+        bold: '600',
       },
       colors: {
-        primary: '#10b981',
-        danger: '#ef4444',
-        warning: '#f59e0b',
-        info: '#3b82f6',
+        primary: 'var(--ds-accent)',
+        danger: 'var(--ds-alert)',
+        warning: 'var(--ds-amber)',
+        info: 'var(--ds-aqua)',
         teal: '#14b8a6',
         purple: '#8b5cf6',
         cyan: '#06b6d4',
+        bg: 'var(--ds-bg)',
+        deep: 'var(--ds-deep)',
+        raised: 'var(--ds-raised)',
+        hover: 'var(--ds-hover)',
+        line: {
+          DEFAULT: 'var(--ds-line)',
+          2: 'var(--ds-line-2)',
+        },
+        ink: {
+          DEFAULT: 'var(--ds-ink)',
+          2: 'var(--ds-ink-2)',
+          3: 'var(--ds-ink-3)',
+        },
+        accent: {
+          DEFAULT: 'var(--ds-accent)',
+          hover: 'var(--ds-accent-hover)',
+          ink: 'var(--ds-accent-ink)',
+          text: 'var(--ds-accent-text)',
+        },
+        aqua: 'var(--ds-aqua)',
+        wash: 'var(--ds-wash)',
+        mineral: 'var(--ds-mineral)',
+        sage: 'var(--ds-sage)',
+        alert: {
+          DEFAULT: 'var(--ds-alert)',
+          wash: 'var(--ds-alert-wash)',
+        },
         surface: {
-          DEFAULT: 'rgba(255, 255, 255, 0.03)',
-          hover: 'rgba(255, 255, 255, 0.06)',
-          active: 'rgba(255, 255, 255, 0.09)',
+          DEFAULT: 'var(--ds-surface)',
+          hover: 'var(--ds-hover)',
+          active: 'var(--ds-raised)',
         },
       },
       borderRadius: {
         '4xl': '24px',
         '5xl': '32px',
+      },
+      fontSize: {
+        // The reference type scale adds a `md` step between base and lg.
+        // PERN keeps its 14px rem root, so the rest of the scale is unchanged.
+        md: ['0.9375rem', { lineHeight: '1.6' }],
       },
       boxShadow: {
         'glow-sm': '0 0 12px rgba(16, 185, 129, 0.12)',
@@ -33,6 +79,7 @@ export default {
         'glass': '0 8px 32px rgba(0, 0, 0, 0.3)',
         'glass-lg': '0 16px 48px rgba(0, 0, 0, 0.4)',
         'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+        'float': 'var(--ds-shadow)',
       },
       animation: {
         'fade-in': 'fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
@@ -128,6 +175,8 @@ export default {
         '350': '350ms',
       },
       transitionTimingFunction: {
+        // Reference `--ease-out`, shared by the design system.
+        out: 'cubic-bezier(0.22, 0.8, 0.3, 1)',
         'out-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
         'spring': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
         'bounce': 'cubic-bezier(0.68, -0.55, 0.265, 1.55)',

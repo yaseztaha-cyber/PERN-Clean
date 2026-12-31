@@ -6,7 +6,20 @@
  */
 const logger = require('../../utils/logger');
 
-const API_KEY = process.env.NASA_FIRMS_API_KEY || '';
+function _apiKey() {
+  return process.env.NASA_FIRMS_API_KEY || '';
+}
+
+function configStatus() {
+  return _apiKey()
+    ? { configured: true, apiKeyEnv: 'NASA_FIRMS_API_KEY', mode: 'area_api' }
+    : {
+      configured: false,
+      apiKeyEnv: 'NASA_FIRMS_API_KEY',
+      mode: 'public_csv_fallback',
+      reason: 'NASA_FIRMS_API_KEY is not set; falling back to the keyless global 7-day VIIRS CSV feed',
+    };
+}
 
 function _simulate(lat, lng) {
   const today = new Date().toISOString().slice(0, 10);
@@ -100,13 +113,14 @@ async function _fetchPublic(lat, lng) {
 }
 
 async function fetchFires(lat, lng, days = 2) {
+  const key = _apiKey();
   try {
-    if (!API_KEY) {
+    if (!key) {
       return await _fetchPublic(lat, lng);
     }
     // Clamp coordinates into a small bounding box around the point (~0.5 deg)
     const coords = `${Math.max(-180, lng - 0.25)},${Math.max(-90, lat - 0.25)},${Math.min(180, lng + 0.25)},${Math.min(90, lat + 0.25)}`;
-    const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${API_KEY}/VIIRS_SNPP_NRT/${coords}/${days}`;
+    const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/VIIRS_SNPP_NRT/${coords}/${days}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`NASA FIRMS HTTP ${res.status}`);
     const rows = _parseCsv(await res.text());
@@ -114,7 +128,7 @@ async function fetchFires(lat, lng, days = 2) {
     return rows.map(_mapRow);
   } catch (err) {
     logger.warn('[NASA FIRMS] fetch failed, falling back to simulation', { error: err.message });
-    return [_simulate(lat, lng)];
+    return [{ ..._simulate(lat, lng), simulation_reason: err.message }];
   }
 }
 
@@ -122,7 +136,8 @@ module.exports = {
   id: 'nasa_firms',
   baseTrust: 0.80,
   frequencyMinutes: 180,
-  isConfigured: () => Boolean(API_KEY),
+  configStatus,
+  isConfigured: () => Boolean(_apiKey()),
   fetchFires,
   parseObservationTime: _observationTime,
 };

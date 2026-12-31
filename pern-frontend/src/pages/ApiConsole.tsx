@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
-import { PageHeader, Card, SectionTitle, Btn, Pill, StatCard } from '../components/ui';
+import { Btn, Pill } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 import { Code2, Send, Copy, Check, BookOpen, Clock } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChartTooltip } from '../components/charts';
@@ -109,36 +110,50 @@ export default function ApiConsole() {
   const successRate = totalRequests > 0 ? Math.round((history.filter(h => h.status >= 200 && h.status < 400).length / totalRequests) * 100) : 0;
 
   return (
-    <div className="space-y-4">
-      <PageHeader title={t('nav.apiConsole', 'API Console')} subtitle={t('apiConsole.subtitle', 'Interactive explorer for PERN v3 Global Intelligence API')} />
+    <div className="mx-auto max-w-[1500px]">
+      <PageBar
+        eyebrow="Platform"
+        title={t('nav.apiConsole', 'API Console')}
+        context={<span>{t('apiConsole.subtitle', 'Interactive explorer for PERN v3 Global Intelligence API')}</span>}
+        actions={<Tag>{ENDPOINTS.length} endpoints</Tag>}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card className="p-4 lg:col-span-1 max-h-[500px] overflow-y-auto">
-          <SectionTitle>{t('apiConsole.endpoints', 'Endpoints')}</SectionTitle>
-          <div className="mt-3 space-y-1">
-            {ENDPOINTS.map(ep => (
-              <button key={`${ep.method}-${ep.path}`} onClick={() => { setSelectedEndpoint(ep); setResponse(null); setError(null); }}
-                className={`w-full text-left p-2 rounded-lg text-xs transition flex items-center gap-2 ${
-                  selectedEndpoint?.path === ep.path && selectedEndpoint?.method === ep.method
-                    ? 'bg-white/10 border border-white/20' : 'hover:bg-white/5 border border-transparent'
-                }`}>
-                <Pill tone={METHOD_COLORS[ep.method] || 'slate'}>{ep.method}</Pill>
-                <span className="truncate font-mono text-[10px]">{ep.path}</span>
-              </button>
-            ))}
+      <div className="mt-4 grid min-h-[560px] grid-cols-1 gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+        {/* Endpoint directory */}
+        <aside aria-label="Endpoints" className="min-h-0 overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface)]">
+          <div className="border-b border-[var(--border)] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+            {t('apiConsole.endpoints', 'Endpoints')}
           </div>
-        </Card>
+          <ul className="max-h-[520px] overflow-y-auto p-1">
+            {ENDPOINTS.map(ep => {
+              const on = selectedEndpoint?.path === ep.path && selectedEndpoint?.method === ep.method;
+              return (
+                <li key={`${ep.method}-${ep.path}`}>
+                  <button
+                    onClick={() => { setSelectedEndpoint(ep); setResponse(null); setError(null); }}
+                    aria-pressed={on}
+                    className={`flex w-full items-center gap-2 rounded-[5px] border-s-2 px-2 py-1.5 text-left transition-colors ${on ? 'border-s-[var(--emerald)] bg-[var(--surface-hover)]' : 'border-s-transparent hover:bg-[var(--surface-hover)]'}`}
+                  >
+                    <Pill tone={METHOD_COLORS[ep.method] || 'slate'}>{ep.method}</Pill>
+                    <span className="truncate font-mono text-[10px] text-[var(--text-secondary)]">{ep.path}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
 
-        <Card className="p-4 lg:col-span-2">
+        {/* Request workspace */}
+        <section aria-label="Request" className="min-w-0 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-4">
           {selectedEndpoint ? (
             <>
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <div className="flex min-w-0 items-center gap-2">
                   <Pill tone={METHOD_COLORS[selectedEndpoint.method] || 'slate'}>{selectedEndpoint.method}</Pill>
-                  <span className="font-mono text-sm">{selectedEndpoint.path}</span>
+                  <span className="truncate font-mono text-sm text-[var(--text-primary)]">{selectedEndpoint.path}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Btn variant="ghost" size="sm" onClick={() => handleCopy(generateCurl(selectedEndpoint))}>
+                  <Btn variant="ghost" size="sm" onClick={() => handleCopy(generateCurl(selectedEndpoint))} aria-label="Copy cURL">
                     {copied ? <Check size={14} /> : <Copy size={14} />}
                   </Btn>
                   <Btn variant="primary" size="sm" loading={loading} onClick={handleSend}>
@@ -147,118 +162,109 @@ export default function ApiConsole() {
                 </div>
               </div>
 
-              <p className="text-xs text-slate-400 mb-4">{t(`apiConsole.api.desc.${ENDPOINTS.indexOf(selectedEndpoint)}`, selectedEndpoint.description)}</p>
+              <p className="mt-3 text-sm text-[var(--text-secondary)]">{t(`apiConsole.api.desc.${ENDPOINTS.indexOf(selectedEndpoint)}`, selectedEndpoint.description)}</p>
 
               {selectedEndpoint.params && (
-                <div className="mb-4">
-                  <label className="text-xs text-slate-400 block mb-1">{t('apiConsole.parameters', 'Parameters')}</label>
-                  <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-slate-400">
-                    {selectedEndpoint.params}
-                  </div>
+                <div className="mt-3">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">{t('apiConsole.parameters', 'Parameters')}</div>
+                  <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-1)] p-2 font-mono text-xs text-[var(--text-secondary)]">{selectedEndpoint.params}</div>
                 </div>
               )}
 
               {selectedEndpoint.method === 'POST' && (
-                <div className="mb-4">
-                  <label className="text-xs text-slate-400 block mb-1">{t('apiConsole.requestBody', 'Request Body (JSON)')}</label>
-                  <textarea value={requestBody} onChange={e => setRequestBody(e.target.value)}
-                    className="w-full h-24 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-slate-300 resize-none"
+                <div className="mt-3">
+                  <label htmlFor="api-body" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">{t('apiConsole.requestBody', 'Request Body (JSON)')}</label>
+                  <textarea id="api-body" value={requestBody} onChange={e => setRequestBody(e.target.value)}
+                    className="h-24 w-full resize-none rounded-[6px] border border-[var(--border)] bg-[var(--bg-1)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
                     placeholder='{"key": "value"}' />
                 </div>
               )}
 
-              <div className="mb-4">
-                <label className="text-xs text-slate-400 block mb-1">{t('apiConsole.curl', 'cURL')}</label>
+              <div className="mt-3">
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">{t('apiConsole.curl', 'cURL')}</div>
                 <div className="relative">
-                  <pre className="p-3 rounded-lg bg-black/40 border border-white/10 text-xs text-slate-400 overflow-x-auto">
-                    {generateCurl(selectedEndpoint)}
-                  </pre>
-                  <button onClick={() => handleCopy(generateCurl(selectedEndpoint))}
-                    className="absolute top-2 right-2 p-1 rounded hover:bg-white/10 text-slate-500">
+                  <pre className="overflow-x-auto rounded-[6px] border border-[var(--border)] bg-[var(--bg-0)] p-3 font-mono text-xs text-[var(--text-secondary)]">{generateCurl(selectedEndpoint)}</pre>
+                  <button onClick={() => handleCopy(generateCurl(selectedEndpoint))} aria-label="Copy cURL" className="absolute right-2 top-2 rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]">
                     {copied ? <Check size={12} /> : <Copy size={12} />}
                   </button>
                 </div>
               </div>
 
               {error && (
-                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400">
-                  {error}
-                </div>
+                <div className="mt-3 rounded-[6px] border border-[var(--rose)]/20 bg-[var(--rose-dim)] p-3 text-xs text-[var(--rose)]">{error}</div>
               )}
 
               {response && (
-                <div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs text-slate-400">{t('apiConsole.response', 'Response')}</span>
+                <div className="mt-3" aria-live="polite">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">{t('apiConsole.response', 'Response')}</span>
                     <Pill tone={response.status < 400 ? 'emerald' : 'rose'}>{response.status}</Pill>
                   </div>
-                  <pre className="p-3 rounded-lg bg-black/40 border border-white/10 text-xs text-slate-300 overflow-x-auto max-h-64 overflow-y-auto">
-                    {JSON.stringify(response.data, null, 2)}
-                  </pre>
+                  <pre className="max-h-64 overflow-auto rounded-[6px] border border-[var(--border)] bg-[var(--bg-0)] p-3 font-mono text-xs text-[var(--text-secondary)]">{JSON.stringify(response.data, null, 2)}</pre>
                 </div>
               )}
             </>
           ) : (
-            <div className="flex flex-col items-center justify-center h-64 text-slate-500">
+            <div className="flex h-full min-h-[420px] flex-col items-center justify-center text-center text-[var(--text-tertiary)]">
               <BookOpen size={32} className="mb-2 opacity-50" />
-              <p className="text-sm">{t('apiConsole.selectEndpoint', 'Select an endpoint from the list')}</p>
-              <p className="text-xs mt-1">{t('apiConsole.endpointsAvailable', '22 endpoints available')}</p>
+              <p className="text-sm text-[var(--text-secondary)]">{t('apiConsole.selectEndpoint', 'Select an endpoint from the list')}</p>
+              <p className="mt-1 text-xs">{t('apiConsole.endpointsAvailable', '22 endpoints available')}</p>
             </div>
           )}
-        </Card>
+        </section>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <StatCard label={t('apiConsole.stat.totalRequests', 'Total Requests')} value={totalRequests} accent="blue" icon={<Send size={18} />} />
-        <StatCard label={t('apiConsole.stat.uniqueEndpoints', 'Unique Endpoints')} value={uniqueEndpoints} accent="violet" icon={<Code2 size={18} />} />
-        <StatCard label={t('apiConsole.stat.successRate', 'Success Rate')} value={totalRequests > 0 ? `${successRate}%` : '—'} accent={successRate >= 80 ? 'emerald' : successRate >= 50 ? 'amber' : 'rose'} icon={<Check size={18} />} />
-      </div>
+      <Facts className="mt-6" items={[
+        [<span key="1" className="inline-flex items-center gap-1.5"><Send size={12} />{t('apiConsole.stat.totalRequests', 'Total Requests')}</span>, totalRequests],
+        [<span key="2" className="inline-flex items-center gap-1.5"><Code2 size={12} />{t('apiConsole.stat.uniqueEndpoints', 'Unique Endpoints')}</span>, uniqueEndpoints],
+        [<span key="3" className="inline-flex items-center gap-1.5"><Check size={12} />{t('apiConsole.stat.successRate', 'Success Rate')}</span>, totalRequests > 0 ? `${successRate}%` : '—'],
+      ]} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-4">
-          <SectionTitle>{t('apiConsole.methodDistribution', 'Method Distribution')}</SectionTitle>
-          {methodData.length > 0 ? (
-            <div className="flex items-center gap-4">
-              <ResponsiveContainer width={140} height={150}>
-                <PieChart>
-                  <Pie data={methodData} cx="50%" cy="50%" innerRadius={35} outerRadius={60} dataKey="value" paddingAngle={2}>
-                    {methodData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                  </Pie>
-                  <Tooltip content={<ChartTooltip />} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="space-y-1.5 text-xs">
-                {methodData.map(d => (
-                  <div key={d.name} className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d.color }} />
-                    <span className="text-slate-400">{d.name}</span>
-                    <span className="font-medium">{d.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-500 text-center py-8">{t('apiConsole.noRequests', 'No requests sent yet')}</p>
-          )}
-        </Card>
-
-        <Card className="p-4">
-          <SectionTitle>{t('apiConsole.requestHistory', 'Request History')}</SectionTitle>
-          {history.length > 0 ? (
-            <div className="space-y-1 max-h-52 overflow-y-auto">
-              {history.map((h, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs p-2 rounded-lg bg-white/[0.03]">
-                  <Pill tone={METHOD_COLORS[h.method] || 'slate'}>{h.method}</Pill>
-                  <span className="font-mono text-[10px] truncate flex-1">{h.path}</span>
-                  <Pill tone={h.status && h.status < 400 ? 'emerald' : 'rose'}>{h.status || t('apiConsole.statusErr', 'ERR')}</Pill>
-                  <span className="text-slate-500 flex items-center gap-0.5"><Clock size={10} />{h.timing}ms</span>
+      <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-2">
+        <Section title={t('apiConsole.methodDistribution', 'Method Distribution')}>
+          <Panel>
+            {methodData.length > 0 ? (
+              <div className="flex items-center gap-4">
+                <ResponsiveContainer width={140} height={150}>
+                  <PieChart>
+                    <Pie data={methodData} cx="50%" cy="50%" innerRadius={35} outerRadius={60} dataKey="value" paddingAngle={2}>
+                      {methodData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="space-y-1.5 text-xs">
+                  {methodData.map(d => (
+                    <div key={d.name} className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: d.color }} />
+                      <span className="text-[var(--text-tertiary)]">{d.name}</span>
+                      <span className="font-medium text-[var(--text-primary)]">{d.value}</span>
+                    </div>
+                  ))}
                 </div>
+              </div>
+            ) : (
+              <p className="py-8 text-center text-xs text-[var(--text-tertiary)]">{t('apiConsole.noRequests', 'No requests sent yet')}</p>
+            )}
+          </Panel>
+        </Section>
+
+        <Section title={t('apiConsole.requestHistory', 'Request History')}>
+          {history.length > 0 ? (
+            <ul className="border-t border-[var(--border)]">
+              {history.map((h, i) => (
+                <li key={i} className="flex items-center gap-2 border-b border-[var(--border)] py-2 text-xs">
+                  <Pill tone={METHOD_COLORS[h.method] || 'slate'}>{h.method}</Pill>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--text-secondary)]">{h.path}</span>
+                  <Pill tone={h.status && h.status < 400 ? 'emerald' : 'rose'}>{h.status || t('apiConsole.statusErr', 'ERR')}</Pill>
+                  <span className="flex items-center gap-0.5 text-[var(--text-tertiary)]"><Clock size={10} />{h.timing}ms</span>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <p className="text-xs text-slate-500 text-center py-8">{t('apiConsole.noRequests', 'No requests sent yet')}</p>
+            <EmptyNote title={t('apiConsole.noRequests', 'No requests sent yet')}>Send an endpoint to populate the history.</EmptyNote>
           )}
-        </Card>
+        </Section>
       </div>
     </div>
   );

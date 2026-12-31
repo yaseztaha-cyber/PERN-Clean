@@ -4,7 +4,9 @@ const isLogtoConfigured = false;
 import { useAuth } from '../lib/auth-context';
 import { useOrganization } from '../lib/organization-context';
 import { useI18n } from '../lib/i18n';
-import { PageHeader, Card, Pill, Btn, SectionTitle, Toggle, LoadingState } from '../components/ui';
+import { Card, Pill, Btn, SectionTitle, Toggle, LoadingState } from '../components/ui';
+import { PageBar, TabBar } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
 import { Skeleton } from '../components/Skeleton';
 import ConfirmDialog from '../components/ConfirmDialog';
 import type { UserRole } from '../lib/roles';
@@ -891,36 +893,37 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-[1200px] mx-auto">
-      <PageHeader
+      <PageBar
+        eyebrow="Platform"
         title={t('settings.title', 'Settings')}
-        subtitle={t('settings.subtitle', 'Platform configuration, notifications, and integrations')}
-        right={
+        context={<span>{t('settings.subtitle', 'Platform configuration, notifications, and integrations')}</span>}
+        actions={
           sysAll ? (
             <Pill tone="emerald"><CheckCircle2 size={11} /> {t('settings.allSystemsOperational', 'All Systems Operational')}</Pill>
           ) : (
             <Pill tone="amber"><AlertTriangle size={11} /> {t('settings.status.degraded', 'Degraded')}</Pill>
           )
         }
+        tabs={
+          <TabBar
+            label="Settings sections"
+            current={activeTab}
+            onSelect={(id) => setActiveTab(id as 'general' | 'sessions' | 'security' | 'branding' | 'retention')}
+            items={[
+              { id: 'general', label: <span className="inline-flex items-center gap-1.5"><Sliders size={13} />{t('settings.tabs.general', 'General')}</span> },
+              { id: 'sessions', label: <span className="inline-flex items-center gap-1.5"><History size={13} />{t('settings.tabs.sessions', 'Sessions')}</span> },
+              { id: 'security', label: <span className="inline-flex items-center gap-1.5"><KeyRound size={13} />{t('settings.tabs.security', 'Security')}</span> },
+              { id: 'branding', label: <span className="inline-flex items-center gap-1.5"><Palette size={13} />{t('settings.tabs.branding', 'Branding')}</span> },
+              { id: 'retention', label: <span className="inline-flex items-center gap-1.5"><Database size={13} />{t('settings.tabs.retention', 'Data Retention')}</span> },
+            ]}
+          />
+        }
       />
-
-      <div className="flex gap-1 mb-6 p-1 rounded-lg overflow-x-auto" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-        {([
-          { id: 'general' as const, label: t('settings.tabs.general', 'General'), icon: <Sliders size={14} /> },
-          { id: 'sessions' as const, label: t('settings.tabs.sessions', 'Sessions'), icon: <History size={14} /> },
-          { id: 'security' as const, label: t('settings.tabs.security', 'Security'), icon: <KeyRound size={14} /> },
-          { id: 'branding' as const, label: t('settings.tabs.branding', 'Branding'), icon: <Palette size={14} /> },
-          { id: 'retention' as const, label: t('settings.tabs.retention', 'Data Retention'), icon: <Database size={14} /> },
-        ]).map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap ${
-              activeTab === tab.id
-                ? 'bg-[var(--emerald)]/15 text-[var(--emerald)]'
-                : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
-            }`}>
-            {tab.icon} {tab.label}
-          </button>
-        ))}
-      </div>
+      <PageIntro
+        question="How is PERN configured for this environment?"
+        detail="Use Settings to manage your profile, organization, notifications, security, and system preferences. Changes here affect how the platform behaves and who receives alerts."
+        next={[{ label: 'Manage notifications', to: '/notifications' }, { label: 'Check system status', to: '/system-status' }, { label: 'Review data sources', to: '/data-sources' }]}
+      />
 
       {activeTab === 'general' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

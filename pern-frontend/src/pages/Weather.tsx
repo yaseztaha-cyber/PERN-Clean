@@ -1,9 +1,29 @@
+/**
+ * Weather (/weather)
+ * ------------------
+ * Structural migration to the approved reference's WeatherMap grammar
+ * (PERN-UI-Reference/pages/WeatherMap.tsx), adapted to PERN's real content:
+ *   head band with place + variable-style context and controls
+ *   → current-conditions band (large reading, live state, supporting facts)
+ *   → main split: large hourly visual + ruled rail of conditions
+ *   → secondary wind section and a closing analysis note.
+ * The reference's map slot is replaced by PERN's real hourly chart because
+ * this page has no map data source; no reference demo layers are copied.
+ *
+ * Behaviour preserved: Open-Meteo city fetch (8 cities), PERN /v3/wind
+ * forecast (verified open-meteo rows only), EPA AQI from live sensors,
+ * humidity correlation with the selected device, and every loading/error
+ * state. No test contract depends on this page.
+ */
 import { useState, useEffect, useMemo } from 'react';
 import { useData } from '../lib/data-provider';
 import { apiClient } from '../lib/api-client';
 import { useI18n } from '../lib/i18n';
-import { PageHeader, Card, Btn, SectionTitle, LoadingState, EmptyState, fmt } from '../components/ui';
-import { Droplets, Wind as WindIcon, CloudRain, Sun, MapPin, Gauge } from 'lucide-react';
+import { fmt } from '../components/ui';
+import { PageBar, Facts, Tag, Section } from '../components/page-kit';
+import { PageIntro } from '../components/ux1/PageIntro';
+import { Button, Select } from '../components/ui/ds';
+import { Droplets, Wind as WindIcon, CloudRain, Sun, CloudSun, Gauge as GaugeIcon, RefreshCw } from 'lucide-react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -60,7 +80,16 @@ const CITIES = [
   { name: 'Mansoura', lat: 31.0409, lon: 31.3785 },
 ];
 
-export default function WeatherPage() {
+function Verdict({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="min-w-0 border-b border-line py-2 last:border-0">
+      <div className="text-xs text-ink-3">{label}</div>
+      <div className={`mt-0.5 truncate text-md ${tone ?? 'text-ink'}`}>{value}</div>
+    </div>
+  );
+}
+
+export default function WeatherPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useI18n();
   const { data } = useData();
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -110,7 +139,7 @@ export default function WeatherPage() {
     }
   };
 
-  useEffect(() => { fetchWeather(city); }, [city]);
+  useEffect(() => { fetchWeather(city); }, [city]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     apiClient.get('/v3/wind/forecast').then((r: any) => {
@@ -145,163 +174,215 @@ export default function WeatherPage() {
     ? Math.round(sensorHumidity - weatherHumidity)
     : null;
 
+  const windEffect = weather
+    ? weather.current.windSpeed > 15
+      ? t('weather.windEffect.dispersing', 'Dispersing')
+      : weather.current.windSpeed > 5
+        ? t('weather.windEffect.moderate', 'Moderate')
+        : t('weather.windEffect.stagnant', 'Stagnant')
+    : '—';
+  const tempImpact = weather
+    ? weather.current.temperature > 35
+      ? t('weather.tempImpact.highRisk', 'High risk')
+      : weather.current.temperature > 25
+        ? t('weather.tempImpact.elevated', 'Elevated')
+        : t('weather.tempImpact.normal', 'Normal')
+    : '—';
+  const humidityVerdict = weather
+    ? weather.current.humidity > 70
+      ? t('weather.humidity.damp', 'Damp')
+      : weather.current.humidity > 40
+        ? t('weather.humidity.comfortable', 'Comfortable')
+        : t('weather.humidity.dry', 'Dry')
+    : '—';
+
   return (
-    <div className="max-w-[1200px] mx-auto">
-      <PageHeader
-        title={t('weather.title', 'Weather Integration')}
-        subtitle={t('weather.subtitle', 'Real-time conditions from Open-Meteo • Correlated with your sensors')}
-        right={
-          <Btn variant="ghost" size="sm" className="gap-2">
-            <MapPin size={14} className="text-[var(--text-disabled)]" />
-            <select
-              value={city.name}
-              onChange={e => setCity(CITIES.find(c => c.name === e.target.value) || CITIES[0])}
-              className="bg-transparent text-xs cursor-pointer outline-none"
-            >
-              {CITIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-            </select>
-          </Btn>
-        }
-      />
+    <div className="mx-auto max-w-[1400px]">
+      {!embedded && (
+        <>
+        <PageBar
+          eyebrow={t('header.platform')}
+          title={t('weather.title', 'Weather Integration')}
+          context={
+            <>
+              <span className="truncate">{weather?.location.name ?? city.name}</span>
+              {wmo && <Tag>{wmo.icon} {weather ? t(`weather.wmo.${weather.current.weatherCode}`, wmo.label) : wmo.label}</Tag>}
+              {aqi != null && aqiCat && <Tag tone="accent">AQI {aqi}</Tag>}
+            </>
+          }
+          actions={
+            <>
+              <Select
+                hideLabel
+                label="City"
+                className="w-[150px]"
+                value={city.name}
+                onChange={n => setCity(CITIES.find(c => c.name === n) || CITIES[0])}
+                options={CITIES.map(c => ({ value: c.name, label: c.name }))}
+              />
+              <Button size="sm" onClick={() => fetchWeather(city)} disabled={loading}>
+                <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} /> {t('weather.refresh', 'Refresh')}
+              </Button>
+            </>
+          }
+        />
+        <PageIntro
+          question="What are the current and upcoming weather conditions?"
+          detail="Use this view for weather context. For map-based investigation or to connect weather to air/land/field evidence, open Earth Explorer or Weather & Map."
+          next={[{ label: 'Weather & Map', to: '/maps-weather' }, { label: 'Earth Explorer', to: '/explorer' }, { label: 'Agriculture', to: '/agriculture' }]}
+        />
+        </>
+      )}
 
       {loading ? (
-        <LoadingState label={t('weather.loading', 'Fetching weather data…')} />
+        <div className="mt-7 max-w-[900px]" aria-busy="true" aria-label={t('weather.loading', 'Fetching weather data…')}>
+          <div className="skeleton h-8 w-64" />
+          <div className="skeleton mt-5 h-56 w-full" />
+          <p className="mt-3 text-sm text-ink-3">{t('weather.loading', 'Fetching weather data…')}</p>
+        </div>
       ) : error ? (
-        <EmptyState title={t('weather.unavailable', 'Weather unavailable')} message={error} />
+        <div className="mt-7 rounded-md bg-deep px-3.5 py-2.5 text-sm text-ink-2">
+          <div className="mb-0.5 font-medium text-ink">{t('weather.unavailable', 'Weather unavailable')}</div>
+          {error}
+          <div className="mt-2"><Button size="sm" onClick={() => fetchWeather(city)}>{t('weather.retry', 'Try again')}</Button></div>
+        </div>
       ) : weather ? (
         <>
-          {/* Current conditions hero */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 grid-entrance">
-            {/* Main temp */}
-            <div className="md:col-span-1 panel-glow p-6 flex flex-col justify-between">
-              <div>
-                <div className="text-5xl font-bold tracking-tighter">{fmt(weather.current.temperature)}°</div>
-                <div className="text-sm text-[var(--text-secondary)] mt-1">{wmo?.icon} {wmo ? t(`weather.wmo.${weather.current.weatherCode}`, wmo.label) : ''}</div>
-                <div className="text-xs text-[var(--text-tertiary)] mt-0.5">{t('weather.feelsLike', 'Feels like {temp}°C', { temp: fmt(weather.current.apparentTemperature) })}</div>
+          {/* Current-conditions band */}
+          <section aria-label="Current conditions" className="mt-7 flex flex-wrap items-end gap-x-10 gap-y-4 border-b border-line pb-5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-sm text-ink-3">
+                <CloudSun size={14} /> {t('weather.currentConditions', 'Current conditions')}
               </div>
-              <div className="text-xs text-[var(--text-disabled)] mt-4">{t('weather.location', '{city}, Egypt', { city: weather.location.name })}</div>
+              <h2 className="mt-1 flex flex-wrap items-baseline gap-x-3 text-[2.1rem] leading-[1.16] [font-weight:430]">
+                <span className="num">{fmt(weather.current.temperature)}°C</span>
+                <span className="text-md text-ink-2">{wmo ? t(`weather.wmo.${weather.current.weatherCode}`, wmo.label) : ''}</span>
+              </h2>
+              <p className="mt-1 text-sm text-ink-3">
+                {t('weather.feelsLike', 'Feels like {temp}°C', { temp: fmt(weather.current.apparentTemperature) })} · {t('weather.location', '{city}, Egypt', { city: weather.location.name })}
+              </p>
             </div>
-
-            {/* Details */}
-            <div className="md:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <dl className="ms-auto grid min-w-[240px] flex-1 grid-cols-2 gap-x-8 sm:max-w-[430px] sm:grid-cols-4">
               {[
-                { icon: Droplets, label: t('weather.humidity', 'Humidity'), value: `${fmt(weather.current.humidity)}%`, color: 'text-[var(--cyan)]' },
-                { icon: WindIcon, label: t('weather.wind', 'Wind'), value: `${fmt(weather.current.windSpeed)} km/h`, color: 'text-[var(--cyan)]', sub: getWindDir(weather.current.windDirection) },
-                { icon: CloudRain, label: t('weather.precipitation', 'Precipitation'), value: `${fmt(weather.current.precipitation)} mm`, color: 'text-[var(--indigo)]' },
-                { icon: Sun, label: t('weather.uvIndex', 'UV Index'), value: '—', color: 'text-[var(--amber)]' },
-              ].map(({ icon: Icon, label, value, color, sub }) => (
-                <div key={label} className="glass rounded-[var(--radius-md)] p-4">
-                  <Icon size={16} className={color} />
-                  <div className="text-[10px] text-[var(--text-disabled)] uppercase tracking-wider mt-2">{label}</div>
-                  <div className="text-xl font-bold mt-0.5">{value}</div>
-                  {sub && <div className="text-xs text-[var(--text-tertiary)]">{sub}</div>}
+                { icon: Droplets, label: t('weather.humidity', 'Humidity'), value: `${fmt(weather.current.humidity)}%` },
+                { icon: WindIcon, label: t('weather.wind', 'Wind'), value: `${fmt(weather.current.windSpeed)} km/h`, sub: getWindDir(weather.current.windDirection) },
+                { icon: CloudRain, label: t('weather.precipitation', 'Precipitation'), value: `${fmt(weather.current.precipitation)} mm` },
+                { icon: Sun, label: t('weather.uvIndex', 'UV Index'), value: '—' },
+              ].map(({ icon: Icon, label, value, sub }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="flex items-center gap-1 text-xs text-ink-3"><Icon size={13} /> {label}</dt>
+                  <dd className="num mt-0.5 truncate text-md text-ink">{value}{sub && <span className="ms-1 text-xs text-ink-3">{sub}</span>}</dd>
                 </div>
               ))}
-            </div>
-          </div>
+            </dl>
+          </section>
 
-          {/* Sensor correlation */}
-          {humidityDelta !== null && (
-            <Card className="mb-6">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-[var(--radius-xs)] bg-[var(--cyan-dim)] flex items-center justify-center">
-                  <Droplets size={14} className="text-[var(--cyan)]" />
-                </div>
-                <div>
-                  <div className="text-sm font-medium">{t('weather.indoorVsOutdoor', 'Indoor vs Outdoor Humidity')}</div>
-                  <div className="text-xs text-[var(--text-tertiary)]">
-                    {t('weather.sensorReads', 'Your sensor reads ')}<span className="text-[var(--emerald)] font-mono">{fmt(sensorHumidity)}%</span>{t('weather.vsOutdoor', ' vs outdoor ')}<span className="font-mono">{fmt(weatherHumidity)}%</span>
-                    {Math.abs(humidityDelta) > 10
-                      ? <> — <span className="text-[var(--amber)]">{t('weather.significantDifference', 'significant difference ({delta}%)', { delta: `${humidityDelta > 0 ? '+' : ''}${humidityDelta}` })}</span></>
-                      : ` — ${t('weather.consistent', 'consistent')}`}
+          <div className="mt-6 grid gap-x-14 gap-y-11 xl:grid-cols-[minmax(0,1fr)_296px]">
+            <div className="min-w-0">
+              {/* Hourly visual */}
+              <section aria-labelledby="hourly">
+                <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h2 id="hourly" className="text-md">{t('weather.hourlyForecast', '24-Hour Forecast')}</h2>
+                    <p className="mt-0.5 text-xs text-ink-3">temperature · humidity · rain chance</p>
                   </div>
                 </div>
-              </div>
-            </Card>
-          )}
+                <div className="h-64 border-t border-line pt-4">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={weather.hourly.time.map((time, i) => ({
+                      time,
+                      temp: weather.hourly.temperature[i],
+                      humidity: weather.hourly.humidity[i],
+                      precip: weather.hourly.precipitationProbability[i],
+                    }))}>
+                      <ChartGrid />
+                      <XAxis dataKey="time" tick={CHART_TICK} axisLine={false} tickLine={false} interval={3} />
+                      <YAxis yAxisId="temp" tick={CHART_TICK} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                      <YAxis yAxisId="humidity" orientation="right" tick={CHART_TICK} axisLine={false} tickLine={false} domain={[0, 100]} />
+                      <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
+                      <Line yAxisId="temp" type="monotone" dataKey="temp" stroke="var(--ds-s1)" strokeWidth={2} dot={false} name={t('weather.chart.temp', 'Temp (°C)')} />
+                      <Line yAxisId="humidity" type="monotone" dataKey="humidity" stroke="var(--ds-s5)" strokeWidth={2} dot={false} name={t('weather.chart.humidity', 'Humidity (%)')} />
+                      <Line yAxisId="humidity" type="monotone" dataKey="precip" stroke="var(--ds-s6)" strokeWidth={1.5} dot={false} strokeDasharray="4 4" name={t('weather.chart.rainProb', 'Rain prob (%)')} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
 
-          {/* Hourly forecast chart */}
-          <Card className="mb-6">
-            <SectionTitle>{t('weather.hourlyForecast', '24-Hour Forecast')}</SectionTitle>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={weather.hourly.time.map((t, i) => ({
-                  time: t,
-                  temp: weather.hourly.temperature[i],
-                  humidity: weather.hourly.humidity[i],
-                  precip: weather.hourly.precipitationProbability[i],
-                }))}>
-                  <ChartGrid />
-                  <XAxis dataKey="time" tick={CHART_TICK} axisLine={false} tickLine={false} interval={3} />
-                  <YAxis yAxisId="temp" tick={CHART_TICK} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
-                  <YAxis yAxisId="humidity" orientation="right" tick={CHART_TICK} axisLine={false} tickLine={false} domain={[0, 100]} />
-                  <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
-                  <Line yAxisId="temp" type="monotone" dataKey="temp" stroke="var(--emerald)" strokeWidth={2} dot={false} name={t('weather.chart.temp', 'Temp (°C)')} />
-                  <Line yAxisId="humidity" type="monotone" dataKey="humidity" stroke="var(--cyan)" strokeWidth={2} dot={false} name={t('weather.chart.humidity', 'Humidity (%)')} />
-                  <Line yAxisId="humidity" type="monotone" dataKey="precip" stroke="var(--indigo)" strokeWidth={1.5} dot={false} strokeDasharray="4 4" name={t('weather.chart.rainProb', 'Rain prob (%)')} />
-                </LineChart>
-              </ResponsiveContainer>
+              {/* Wind forecast from the PERN engine */}
+              {windForecast.length > 0 && (
+                <section aria-labelledby="wind" className="mt-10">
+                  <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                    <h2 id="wind" className="flex items-center gap-2 text-md">
+                      <WindIcon size={16} className="text-[var(--ds-amber)]" />{t('weather.windForecast', 'Wind Forecast (PERN v3)')}
+                    </h2>
+                    <span className="num text-xs text-ink-3">
+                      {t('weather.avgDirection', 'Avg direction: {dir}', { dir: getWindDir(windForecast.reduce((s, w) => s + w.direction, 0) / windForecast.length) })}
+                    </span>
+                  </div>
+                  <div className="h-48 border-t border-line pt-4">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={windForecast.map(w => ({ ...w, label: w.time ? new Date(w.time).getHours().toString().padStart(2, '0') + ':00' : '' }))}>
+                        <ChartGrid />
+                        <XAxis dataKey="label" tick={CHART_TICK} axisLine={false} tickLine={false} />
+                        <YAxis tick={CHART_TICK} axisLine={false} tickLine={false} width={34} />
+                        <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
+                        <Bar dataKey="speed" fill="var(--ds-amber)" radius={[3, 3, 0, 0]} name={t('weather.chart.speed', 'Speed (m/s)')} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+              )}
             </div>
-          </Card>
 
-          {/* Wind Forecast from PERN Engine */}
-          {windForecast.length > 0 && (
-            <Card className="mb-6">
-              <SectionTitle><span className="flex items-center gap-2"><WindIcon size={16} className="text-[var(--amber)]" />{t('weather.windForecast', 'Wind Forecast (PERN v3)')}</span></SectionTitle>
-              <div className="h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={windForecast.map(w => ({ ...w, label: w.time ? new Date(w.time).getHours().toString().padStart(2,'0')+':00' : '' }))}>
-                    <ChartGrid />
-                    <XAxis dataKey="label" tick={CHART_TICK} axisLine={false} tickLine={false} />
-                    <YAxis tick={CHART_TICK} axisLine={false} tickLine={false} label={{ value: 'm/s', angle: -90, position: 'insideLeft', style: { fontSize: 10, fill: 'var(--text-tertiary)' }}} />
-                    <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
-                    <Bar dataKey="speed" fill="var(--amber)" radius={[3, 3, 0, 0]} name={t('weather.chart.speed', 'Speed (m/s)')} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="mt-3 text-xs text-[var(--text-tertiary)]">
-                {t('weather.avgDirection', 'Avg direction: {dir}', { dir: getWindDir(windForecast.reduce((s, w) => s + w.direction, 0) / windForecast.length) })}
-              </div>
-            </Card>
-          )}
+            {/* Ruled rail */}
+            <aside className="min-w-0">
+              <section aria-labelledby="conditions">
+                <h2 id="conditions" className="mb-1.5 text-md">{t('weather.conditions', 'Conditions')}</h2>
+                <Facts
+                  items={[
+                    ['Humidity', `${fmt(weather.current.humidity)}%`],
+                    ['Wind', `${fmt(weather.current.windSpeed)} km/h ${getWindDir(weather.current.windDirection)}`],
+                    ['Rain now', `${fmt(weather.current.precipitation)} mm`],
+                    ['Outdoor temp', `${fmt(weather.current.temperature)} °C`],
+                  ]}
+                />
+              </section>
 
-          {/* AQI vs Weather correlation */}
-          <Card className="mb-6">
-            <SectionTitle><span className="flex items-center gap-2"><Gauge size={16} className="text-[var(--violet)]" />{t('weather.aqiCorrelation', 'AQI & Weather Correlation')}</span></SectionTitle>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="p-3 bg-[var(--bg-tertiary)] rounded-lg">
-                <div className="text-[10px] text-[var(--text-tertiary)] uppercase">{t('weather.epaAqi', 'EPA AQI')}</div>
-                <div className="text-xl font-bold mt-1" style={{ color: aqiCat != null ? aqiCat.color : 'var(--text-disabled)' }}>{aqi != null ? aqi : '—'}</div>
-                <div className="text-[10px] text-[var(--text-tertiary)]">{aqiCat ? t(AQI_LABEL_KEYS[aqiCat.label] ?? '', aqiCat.label) : t('weather.aqi.acquiring', 'Acquiring sensor data…')}</div>
-              </div>
-              <div className="p-3 bg-[var(--bg-tertiary)] rounded-lg">
-                <div className="text-[10px] text-[var(--text-tertiary)] uppercase">{t('weather.windEffect', 'Wind Effect')}</div>
-                <div className="text-xl font-bold mt-1 text-[var(--amber)]">
-                  {weather.current.windSpeed > 15 ? t('weather.windEffect.dispersing', 'Dispersing') : weather.current.windSpeed > 5 ? t('weather.windEffect.moderate', 'Moderate') : t('weather.windEffect.stagnant', 'Stagnant')}
-                </div>
-                <div className="text-[10px] text-[var(--text-tertiary)]">{weather.current.windSpeed} km/h</div>
-              </div>
-              <div className="p-3 bg-[var(--bg-tertiary)] rounded-lg">
-                <div className="text-[10px] text-[var(--text-tertiary)] uppercase">{t('weather.tempImpact', 'Temp Impact')}</div>
-                <div className="text-xl font-bold mt-1 text-[var(--rose)]">
-                  {weather.current.temperature > 35 ? t('weather.tempImpact.highRisk', 'High risk') : weather.current.temperature > 25 ? t('weather.tempImpact.elevated', 'Elevated') : t('weather.tempImpact.normal', 'Normal')}
-                </div>
-                <div className="text-[10px] text-[var(--text-tertiary)]">{weather.current.temperature}°C</div>
-              </div>
-              <div className="p-3 bg-[var(--bg-tertiary)] rounded-lg">
-                <div className="text-[10px] text-[var(--text-tertiary)] uppercase">{t('weather.humidity', 'Humidity')}</div>
-                <div className="text-xl font-bold mt-1 text-[var(--cyan)]">
-                  {weather.current.humidity > 70 ? t('weather.humidity.damp', 'Damp') : weather.current.humidity > 40 ? t('weather.humidity.comfortable', 'Comfortable') : t('weather.humidity.dry', 'Dry')}
-                </div>
-                <div className="text-[10px] text-[var(--text-tertiary)]">{weather.current.humidity}%</div>
-              </div>
-            </div>
-          </Card>
+              {humidityDelta !== null && (
+                <section aria-labelledby="indoor" className="mt-8">
+                  <h2 id="indoor" className="mb-1.5 text-md">{t('weather.indoorVsOutdoor', 'Indoor vs Outdoor Humidity')}</h2>
+                  <p className="text-sm text-ink-2">
+                    {t('weather.sensorReads', 'Your sensor reads ')}<span className="num text-accent-text">{fmt(sensorHumidity)}%</span>{t('weather.vsOutdoor', ' vs outdoor ')}<span className="num">{fmt(weatherHumidity)}%</span>
+                    {Math.abs(humidityDelta) > 10
+                      ? <> — <span className="text-[var(--ds-amber)]">{t('weather.significantDifference', 'significant difference ({delta}%)', { delta: `${humidityDelta > 0 ? '+' : ''}${humidityDelta}` })}</span></>
+                      : ` — ${t('weather.consistent', 'consistent')}`}
+                  </p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
+                    <div className="h-full rounded-full bg-accent-text" style={{ width: `${Math.min(100, Math.abs(humidityDelta) * 4)}%` }} />
+                  </div>
+                </section>
+              )}
 
-          {/* Environmental insight */}
-          <Card>
-            <SectionTitle>{t('weather.environmentalAnalysis', 'Environmental Analysis')}</SectionTitle>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              <section aria-labelledby="airweather" className="mt-8">
+                <h2 id="airweather" className="mb-1.5 flex items-center gap-2 text-md">
+                  <GaugeIcon size={14} className="text-ink-3" /> {t('weather.aqiCorrelation', 'AQI & Weather Correlation')}
+                </h2>
+                <div>
+                  <Verdict label={t('weather.epaAqi', 'EPA AQI')} value={aqi != null ? String(aqi) : '—'} tone={aqiCat != null ? undefined : 'text-ink-3'} />
+                  <Verdict label={t('weather.windEffect', 'Wind Effect')} value={windEffect} />
+                  <Verdict label={t('weather.tempImpact', 'Temp Impact')} value={tempImpact} />
+                  <Verdict label={t('weather.humidity', 'Humidity')} value={humidityVerdict} />
+                </div>
+                <p className="mt-1.5 text-xs text-ink-3">
+                  {aqiCat ? t(AQI_LABEL_KEYS[aqiCat.label] ?? '', aqiCat.label) : t('weather.aqi.acquiring', 'Acquiring sensor data…')}
+                </p>
+              </section>
+            </aside>
+          </div>
+
+          {/* Environmental analysis */}
+          <Section title={t('weather.environmentalAnalysis', 'Environmental Analysis')} className="mt-10 border-t border-line pt-6">
+            <p className="max-w-[72ch] text-sm leading-relaxed text-ink-2">
               {weather.current.temperature > 35
                 ? t('weather.analysis.highTemp', 'High outdoor temperature detected. Elevated PM2.5 and ozone levels are common in these conditions. Monitor air quality closely.')
                 : weather.current.humidity > 80
@@ -310,7 +391,7 @@ export default function WeatherPage() {
                     ? t('weather.analysis.strongWind', 'Strong winds can disperse airborne pollutants but may also carry dust and particulate matter from surrounding areas.')
                     : t('weather.analysis.moderate', 'Current weather conditions are moderate. No significant environmental impact expected from weather patterns.')}
             </p>
-          </Card>
+          </Section>
         </>
       ) : null}
     </div>

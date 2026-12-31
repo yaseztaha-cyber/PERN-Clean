@@ -2,7 +2,8 @@ import { useMemo, useState, useEffect } from 'react';
 import { ComposedChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useData } from '../lib/data-provider';
 import { useI18n } from '../lib/i18n';
-import { PageHeader, Card, Pill, Gauge, Badge, StatCard, SourceChips, LoadingState, Btn } from '../components/ui';
+import { Card, Pill, Gauge, Badge, StatCard, SourceChips, LoadingState, Btn } from '../components/ui';
+import { PageBar, TabBar } from '../components/page-kit';
 import { AnimatedGauge, ModelPipeline } from '../components/ModelExplainability';
 import { ChartGrid, CHART_TICK, ChartTooltip } from '../components/charts';
 import { SENSOR_TYPES } from '../lib/constants';
@@ -373,26 +374,22 @@ export default function VirtualSensorsPage() {
 
   return (
     <div className="max-w-[1400px] mx-auto">
-      <PageHeader
+      <PageBar
+        eyebrow="Intelligence"
         title={t('virtualSensors.title', 'Virtual Sensor Estimation')}
-        subtitle={t('virtualSensors.subtitle', 'Estimate missing sensor values from available measurements using scientifically-validated models')}
+        context={<span>{t('virtualSensors.subtitle', 'Estimate missing sensor values from available measurements using scientifically-validated models')}</span>}
+        tabs={
+          <TabBar
+            label="Virtual sensor views"
+            current={activeTab}
+            onSelect={(id) => setActiveTab(id as 'overview' | 'compare')}
+            items={[
+              { id: 'overview', label: <span className="inline-flex items-center gap-1.5"><GaugeIcon size={13} />{t('virtualSensors.tabs.overview', 'Overview')}</span> },
+              { id: 'compare', label: <span className="inline-flex items-center gap-1.5"><GitCompareArrows size={13} />{t('virtualSensors.tabs.compare', 'Compare')}</span> },
+            ]}
+          />
+        }
       />
-
-      <div className="flex gap-1 mb-6 p-1 rounded-lg" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
-        {([
-          { id: 'overview' as const, label: t('virtualSensors.tabs.overview', 'Overview'), icon: <GaugeIcon size={14} /> },
-          { id: 'compare' as const, label: t('virtualSensors.tabs.compare', 'Compare'), icon: <GitCompareArrows size={14} /> },
-        ]).map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              activeTab === tab.id
-                ? 'bg-[var(--emerald)]/15 text-[var(--emerald)]'
-                : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
-            }`}>
-            {tab.icon} {tab.label}
-          </button>
-        ))}
-      </div>
 
       {activeTab === 'compare' && <CompareVirtualSensors />}
 

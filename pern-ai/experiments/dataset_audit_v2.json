@@ -1,0 +1,1172 @@
+{
+  "generated_at": "2026-12-23T18:28:45.848243+00:00",
+  "database": "pern_clean_dev (read-only SELECTs)",
+  "database_audit": {
+    "available": true,
+    "sources": {
+      "power": {
+        "rows": 226,
+        "sites": [
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 226,
+        "provenance": {
+          "external_observation": 98,
+          "unknown": 128
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "humidity": {
+            "n": 226,
+            "units": [
+              "%"
+            ],
+            "min": -999.0,
+            "max": 51.99,
+            "distinct": 3,
+            "sentinels": 220
+          },
+          "wind_speed": {
+            "n": 226,
+            "units": [
+              "m/s",
+              "unspecified"
+            ],
+            "min": -999.0,
+            "max": 5.23,
+            "distinct": 4,
+            "sentinels": 220
+          },
+          "temperature": {
+            "n": 226,
+            "units": [
+              "C"
+            ],
+            "min": -999.0,
+            "max": 26.0,
+            "distinct": 3,
+            "sentinels": 220
+          },
+          "precipitation": {
+            "n": 226,
+            "units": [
+              "mm",
+              "unspecified"
+            ],
+            "min": -999.0,
+            "max": 3.4,
+            "distinct": 3,
+            "sentinels": 220
+          },
+          "temperature_max": {
+            "n": 226,
+            "units": [
+              "unspecified"
+            ],
+            "min": -999.0,
+            "max": 31.2,
+            "distinct": 3,
+            "sentinels": 220
+          },
+          "temperature_min": {
+            "n": 226,
+            "units": [
+              "unspecified"
+            ],
+            "min": -999.0,
+            "max": 19.8,
+            "distinct": 3,
+            "sentinels": 220
+          },
+          "precipitation_today": {
+            "n": 226,
+            "units": [
+              "unspecified"
+            ],
+            "min": -999.0,
+            "max": 3.4,
+            "distinct": 3,
+            "sentinels": 220
+          }
+        },
+        "observed_at_present": 220,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-11-13 00:00:00",
+          "2026-12-23 02:00:00"
+        ],
+        "median_gap_hours": 0.0,
+        "max_gap_hours": 312.0
+      },
+      "sentinel_5p": {
+        "rows": 222,
+        "sites": [
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 222,
+        "provenance": {
+          "external_observation": 96,
+          "unknown": 126
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "co": {
+            "n": 222,
+            "units": [
+              "ppb"
+            ],
+            "min": 191.17,
+            "max": 815.29,
+            "distinct": 30,
+            "sentinels": 0
+          },
+          "o3": {
+            "n": 222,
+            "units": [
+              "ppb"
+            ],
+            "min": 0.51,
+            "max": 44.0,
+            "distinct": 24,
+            "sentinels": 0
+          },
+          "ch4": {
+            "n": 215,
+            "units": [
+              "ppb"
+            ],
+            "min": 1477.0,
+            "max": 2750.87,
+            "distinct": 26,
+            "sentinels": 0
+          },
+          "no2": {
+            "n": 222,
+            "units": [
+              "ppb"
+            ],
+            "min": 14.14,
+            "max": 46.34,
+            "distinct": 29,
+            "sentinels": 0
+          },
+          "so2": {
+            "n": 222,
+            "units": [
+              "ppb"
+            ],
+            "min": 9.01,
+            "max": 53.73,
+            "distinct": 30,
+            "sentinels": 0
+          },
+          "pm10": {
+            "n": 222,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 28.6,
+            "max": 137.2,
+            "distinct": 24,
+            "sentinels": 0
+          },
+          "pm25": {
+            "n": 222,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 17.0,
+            "max": 88.6,
+            "distinct": 26,
+            "sentinels": 0
+          },
+          "aerosol_index": {
+            "n": 222,
+            "units": [
+              "unspecified"
+            ],
+            "min": 0.06,
+            "max": 0.21,
+            "distinct": 12,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 218,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-11-13 23:00:00",
+          "2026-12-24 01:00:00"
+        ],
+        "median_gap_hours": 0.0,
+        "max_gap_hours": 312.0
+      },
+      "waqi": {
+        "rows": 114,
+        "sites": [
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 114,
+        "provenance": {
+          "unknown": 114
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "co": {
+            "n": 114,
+            "units": [
+              "ppb"
+            ],
+            "min": 470.0,
+            "max": 470.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "o3": {
+            "n": 114,
+            "units": [
+              "ppb"
+            ],
+            "min": 34.0,
+            "max": 34.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "aqi": {
+            "n": 114,
+            "units": [
+              "unspecified"
+            ],
+            "min": 92.0,
+            "max": 92.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "no2": {
+            "n": 114,
+            "units": [
+              "ppb"
+            ],
+            "min": 37.0,
+            "max": 37.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "so2": {
+            "n": 114,
+            "units": [
+              "ppb"
+            ],
+            "min": 11.0,
+            "max": 11.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pm10": {
+            "n": 114,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 79.0,
+            "max": 79.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pm25": {
+            "n": 114,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 51.0,
+            "max": 51.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "wind": {
+            "n": 114,
+            "units": [
+              "kmh"
+            ],
+            "min": 1.0,
+            "max": 20.0,
+            "distinct": 20,
+            "sentinels": 0
+          },
+          "humidity": {
+            "n": 114,
+            "units": [
+              "%"
+            ],
+            "min": 67.0,
+            "max": 67.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pressure": {
+            "n": 114,
+            "units": [
+              "hPa"
+            ],
+            "min": 1000.0,
+            "max": 1019.0,
+            "distinct": 20,
+            "sentinels": 0
+          },
+          "temperature": {
+            "n": 114,
+            "units": [
+              "C"
+            ],
+            "min": 22.8,
+            "max": 22.8,
+            "distinct": 1,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 0,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-11-15 22:07:04.790000",
+          "2026-12-05 14:36:09.938000"
+        ],
+        "median_gap_hours": 0.008,
+        "max_gap_hours": 255.94
+      },
+      "openaq": {
+        "rows": 106,
+        "sites": [
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 106,
+        "provenance": {
+          "unknown": 106
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "co": {
+            "n": 106,
+            "units": [
+              "ppb"
+            ],
+            "min": 470.0,
+            "max": 470.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "o3": {
+            "n": 106,
+            "units": [
+              "ppb"
+            ],
+            "min": 34.0,
+            "max": 34.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "no2": {
+            "n": 106,
+            "units": [
+              "ppb"
+            ],
+            "min": 37.0,
+            "max": 37.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "so2": {
+            "n": 106,
+            "units": [
+              "ppb"
+            ],
+            "min": 11.0,
+            "max": 11.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pm10": {
+            "n": 106,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 79.0,
+            "max": 79.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pm25": {
+            "n": 106,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 51.0,
+            "max": 51.0,
+            "distinct": 1,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 0,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-11-15 22:07:04.940000",
+          "2026-12-05 14:36:09.944000"
+        ],
+        "median_gap_hours": 0.004,
+        "max_gap_hours": 256.69
+      },
+      "sensor_community": {
+        "rows": 245,
+        "sites": [
+          [
+            30.008,
+            31.424
+          ],
+          [
+            30.008,
+            31.426
+          ],
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 245,
+        "provenance": {
+          "unknown": 106,
+          "external_observation": 139
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "pm10": {
+            "n": 237,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 0.0,
+            "max": 721.65,
+            "distinct": 129,
+            "sentinels": 0
+          },
+          "pm25": {
+            "n": 237,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 0.0,
+            "max": 410.55,
+            "distinct": 123,
+            "sentinels": 0
+          },
+          "humidity": {
+            "n": 106,
+            "units": [
+              "%"
+            ],
+            "min": 40.16,
+            "max": 69.62,
+            "distinct": 104,
+            "sentinels": 0
+          },
+          "pressure": {
+            "n": 114,
+            "units": [
+              "hPa"
+            ],
+            "min": 1000.0,
+            "max": 98915.41,
+            "distinct": 22,
+            "sentinels": 0
+          },
+          "temperature": {
+            "n": 114,
+            "units": [
+              "C"
+            ],
+            "min": 22.01,
+            "max": 29.94,
+            "distinct": 106,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 0,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-11-15 22:07:05.389000",
+          "2026-12-23 20:04:52.337000"
+        ],
+        "median_gap_hours": 0.499,
+        "max_gap_hours": 320.0
+      },
+      "nasa_firms": {
+        "rows": 100,
+        "sites": [],
+        "ts": 100,
+        "provenance": {
+          "unknown": 100
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "frp": {
+            "n": 100,
+            "units": [
+              "MW"
+            ],
+            "min": 1.49,
+            "max": 46.58,
+            "distinct": 98,
+            "sentinels": 0
+          },
+          "acq_date": {
+            "n": 100,
+            "units": [
+              "unspecified"
+            ],
+            "min": 2026.0,
+            "max": 2026.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "brightness": {
+            "n": 100,
+            "units": [
+              "K"
+            ],
+            "min": 301.08,
+            "max": 397.14,
+            "distinct": 98,
+            "sentinels": 0
+          },
+          "confidence": {
+            "n": 100,
+            "units": [
+              "unspecified"
+            ],
+            "min": 0.04,
+            "max": 0.99,
+            "distinct": 67,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 0,
+        "sites_missing_coords": 1,
+        "span": [
+          "2026-11-15 22:07:06.318000",
+          "2026-12-05 14:36:10.032000"
+        ],
+        "median_gap_hours": 0.004,
+        "max_gap_hours": 257.69
+      },
+      "cams": {
+        "rows": 96,
+        "sites": [
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 96,
+        "provenance": {
+          "unknown": 96
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "o3": {
+            "n": 96,
+            "units": [
+              "ppb"
+            ],
+            "min": 34.0,
+            "max": 34.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "no2": {
+            "n": 96,
+            "units": [
+              "ppb"
+            ],
+            "min": 37.0,
+            "max": 37.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "so2": {
+            "n": 96,
+            "units": [
+              "ppb"
+            ],
+            "min": 11.0,
+            "max": 11.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pm10": {
+            "n": 96,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 79.0,
+            "max": 79.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "pm25": {
+            "n": 96,
+            "units": [
+              "ug/m3"
+            ],
+            "min": 51.0,
+            "max": 51.0,
+            "distinct": 1,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 0,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-11-15 22:07:12.863000",
+          "2026-12-05 14:36:10.925000"
+        ],
+        "median_gap_hours": 0.005,
+        "max_gap_hours": 257.69
+      },
+      "open_meteo": {
+        "rows": 1,
+        "sites": [
+          [
+            30.0444,
+            31.2357
+          ]
+        ],
+        "ts": 1,
+        "provenance": {
+          "forecast": 1
+        },
+        "virtual_sensor_linked": 0,
+        "parameters": {
+          "temperature": {
+            "n": 1,
+            "units": [
+              "C"
+            ],
+            "min": 19.2,
+            "max": 19.2,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "precipitation": {
+            "n": 1,
+            "units": [
+              "mm"
+            ],
+            "min": 0.0,
+            "max": 0.0,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "temperature_max": {
+            "n": 1,
+            "units": [
+              "unspecified"
+            ],
+            "min": 26.9,
+            "max": 26.9,
+            "distinct": 1,
+            "sentinels": 0
+          },
+          "temperature_min": {
+            "n": 1,
+            "units": [
+              "unspecified"
+            ],
+            "min": 13.6,
+            "max": 13.6,
+            "distinct": 1,
+            "sentinels": 0
+          }
+        },
+        "observed_at_present": 0,
+        "sites_missing_coords": 0,
+        "span": [
+          "2026-12-24 02:00:00",
+          "2026-12-24 02:00:00"
+        ],
+        "median_gap_hours": null,
+        "max_gap_hours": null
+      }
+    },
+    "physical": {
+      "sensor_readings": [
+        {
+          "p": "measured",
+          "st": "physical",
+          "n": 9,
+          "devs": 1
+        },
+        {
+          "p": "measured",
+          "st": "measured",
+          "n": 3,
+          "devs": 3
+        },
+        {
+          "p": "physical",
+          "st": "physical",
+          "n": 3,
+          "devs": 2
+        },
+        {
+          "p": "unknown",
+          "st": "unknown",
+          "n": 2,
+          "devs": 1
+        }
+      ],
+      "device_readings": [
+        {
+          "p": "unknown",
+          "st": "unknown",
+          "n": 914,
+          "devs": 2
+        },
+        {
+          "p": "unknown",
+          "st": "measured",
+          "n": 681,
+          "devs": 3
+        },
+        {
+          "p": "measured",
+          "st": "measured",
+          "n": 12,
+          "devs": 3
+        }
+      ]
+    },
+    "agri_ndvi": [
+      {
+        "index_type": "NDVI",
+        "quality_status": "usable",
+        "n": 6,
+        "fields": 2,
+        "mn": "2024-11-01 02:00:00",
+        "mx": "2026-12-18 08:44:41.025000"
+      },
+      {
+        "index_type": "NDVI",
+        "quality_status": "partial",
+        "n": 3,
+        "fields": 1,
+        "mn": "2026-12-01 08:42:29.024000",
+        "mx": "2026-12-21 08:42:59.024000"
+      },
+      {
+        "index_type": "NDVI",
+        "quality_status": null,
+        "n": 2,
+        "fields": 1,
+        "mn": "2026-12-21 08:42:59.024000",
+        "mx": "2026-12-21 08:42:59.024000"
+      }
+    ],
+    "counts": {
+      "external_readings": 1110,
+      "sensor_readings": 17,
+      "device_readings": 1607,
+      "virtual_sensors": 10,
+      "model_registry": 0,
+      "research_experiments": 159
+    }
+  },
+  "local_datasets": {
+    "air_labeled.csv": {
+      "source": "physically-plausible generator",
+      "provenance": "synthetic",
+      "generator": "make_real_air_dataset.py",
+      "usable_as_real_evidence": false,
+      "units": {
+        "temperature": "degC",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "pm25": "ug/m3",
+        "pm10": "ug/m3",
+        "no2": "ug/m3",
+        "so2": "ug/m3",
+        "o3": "ug/m3"
+      },
+      "stats": {
+        "rows": 1904,
+        "columns": [
+          "ts",
+          "latitude",
+          "longitude",
+          "feature_group",
+          "temperature",
+          "humidity",
+          "wind_speed",
+          "pm25",
+          "pm10",
+          "no2",
+          "so2",
+          "o3",
+          "month",
+          "day_of_year",
+          "day_of_week",
+          "target"
+        ],
+        "target_missing": 0,
+        "target_missing_frac": 0.0,
+        "target_sentinel_count": 0,
+        "target_stats": {
+          "min": 3.0,
+          "max": 130.22,
+          "mean": 34.89810399159664,
+          "std": 18.59940220556333
+        },
+        "ts_min": "2026-04-13 00:00:00",
+        "ts_max": "2026-08-09 00:00:00",
+        "n_sites": 16,
+        "duplicated_site_ts": 0,
+        "rows_per_site": {
+          "min": 119,
+          "max": 119
+        },
+        "median_gap_days": 1.0,
+        "max_gap_days": 1.0,
+        "mean_daily_coverage_frac": 1.0,
+        "missing_frac": {}
+      }
+    },
+    "nwp_era5.csv": {
+      "source": "Open-Meteo ERA5 archive",
+      "provenance": "external_reanalysis",
+      "generator": "snapshot_nwp.py / eval_nwp.py cache",
+      "usable_as_real_evidence": true,
+      "units": {
+        "nwp_mean": "degC",
+        "nwp_max": "degC",
+        "nwp_min": "degC"
+      },
+      "stats": {
+        "rows": 17488,
+        "columns": [
+          "date",
+          "latitude",
+          "longitude",
+          "nwp_mean",
+          "nwp_max",
+          "nwp_min"
+        ],
+        "error": "target column 'target' absent"
+      }
+    },
+    "openaq_labeled.csv": {
+      "source": "OpenAQ v3 sensor measurements",
+      "provenance": "external_observation",
+      "generator": "fetch_openaq_multicity.py",
+      "usable_as_real_evidence": true,
+      "units": {
+        "temperature": "degC",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "pm25": "ug/m3",
+        "pm10": "ug/m3",
+        "no2": "ug/m3",
+        "so2": "ug/m3",
+        "o3": "ug/m3"
+      },
+      "stats": {
+        "rows": 231,
+        "columns": [
+          "ts",
+          "latitude",
+          "longitude",
+          "feature_group",
+          "temperature",
+          "humidity",
+          "wind_speed",
+          "pm25",
+          "pm10",
+          "no2",
+          "so2",
+          "o3",
+          "month",
+          "day_of_year",
+          "day_of_week",
+          "target",
+          "city"
+        ],
+        "target_missing": 0,
+        "target_missing_frac": 0.0,
+        "target_sentinel_count": 0,
+        "target_stats": {
+          "min": 4.318181818181818,
+          "max": 196.98166666666665,
+          "mean": 44.53083079320485,
+          "std": 29.59341948728424
+        },
+        "ts_min": "2022-10-03 00:00:00",
+        "ts_max": "2023-11-06 00:00:00",
+        "n_sites": 4,
+        "duplicated_site_ts": 42,
+        "rows_per_site": {
+          "min": 1,
+          "max": 96
+        },
+        "median_gap_days": 1.0,
+        "max_gap_days": 7.0,
+        "mean_daily_coverage_frac": 0.7889,
+        "target_is_next_pm25_frac": 0.1475,
+        "missing_frac": {
+          "temperature": 1.0,
+          "humidity": 1.0,
+          "wind_speed": 1.0,
+          "pm25": 0.0606,
+          "pm10": 1.0,
+          "no2": 1.0,
+          "so2": 1.0,
+          "o3": 1.0
+        }
+      }
+    },
+    "real_history.csv": {
+      "source": "NASA POWER daily point API",
+      "provenance": "external_reanalysis",
+      "generator": "make_history_dataset.py",
+      "usable_as_real_evidence": true,
+      "units": {
+        "temperature": "degC",
+        "temperature_max": "degC",
+        "temperature_min": "degC",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "precipitation": "mm/day"
+      },
+      "stats": {
+        "rows": 11648,
+        "columns": [
+          "ts",
+          "latitude",
+          "longitude",
+          "feature_group",
+          "temperature",
+          "temperature_max",
+          "temperature_min",
+          "precipitation",
+          "humidity",
+          "wind_speed",
+          "month",
+          "day_of_year",
+          "day_of_week",
+          "target"
+        ],
+        "target_missing": 0,
+        "target_missing_frac": 0.0,
+        "target_sentinel_count": 0,
+        "target_stats": {
+          "min": 7.76,
+          "max": 34.83,
+          "mean": 22.445869677197802,
+          "std": 5.9024426752539245
+        },
+        "ts_min": "2024-08-10 00:00:00",
+        "ts_max": "2026-08-07 00:00:00",
+        "n_sites": 16,
+        "duplicated_site_ts": 0,
+        "rows_per_site": {
+          "min": 728,
+          "max": 728
+        },
+        "median_gap_days": 1.0,
+        "max_gap_days": 1.0,
+        "mean_daily_coverage_frac": 1.0,
+        "target_is_next_temperature_frac": 1.0,
+        "missing_frac": {}
+      }
+    },
+    "real_history_3y.csv": {
+      "source": "NASA POWER daily point API",
+      "provenance": "external_reanalysis",
+      "generator": "make_history_dataset.py",
+      "usable_as_real_evidence": true,
+      "units": {
+        "temperature": "degC",
+        "temperature_max": "degC",
+        "temperature_min": "degC",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "precipitation": "mm/day"
+      },
+      "stats": {
+        "rows": 17488,
+        "columns": [
+          "ts",
+          "latitude",
+          "longitude",
+          "feature_group",
+          "temperature",
+          "temperature_max",
+          "temperature_min",
+          "precipitation",
+          "humidity",
+          "wind_speed",
+          "month",
+          "day_of_year",
+          "day_of_week",
+          "target"
+        ],
+        "target_missing": 0,
+        "target_missing_frac": 0.0,
+        "target_sentinel_count": 0,
+        "target_stats": {
+          "min": 7.34,
+          "max": 35.29,
+          "mean": 22.696296889295514,
+          "std": 6.041781522498636
+        },
+        "ts_min": "2023-08-11 00:00:00",
+        "ts_max": "2026-08-07 00:00:00",
+        "n_sites": 16,
+        "duplicated_site_ts": 0,
+        "rows_per_site": {
+          "min": 1093,
+          "max": 1093
+        },
+        "median_gap_days": 1.0,
+        "max_gap_days": 1.0,
+        "mean_daily_coverage_frac": 1.0,
+        "target_is_next_temperature_frac": 1.0,
+        "missing_frac": {}
+      }
+    },
+    "real_history_5y.csv": {
+      "source": "NASA POWER daily point API",
+      "provenance": "external_reanalysis",
+      "generator": "make_history_dataset.py",
+      "usable_as_real_evidence": true,
+      "units": {
+        "temperature": "degC",
+        "temperature_max": "degC",
+        "temperature_min": "degC",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "precipitation": "mm/day"
+      },
+      "stats": {
+        "rows": 29168,
+        "columns": [
+          "ts",
+          "latitude",
+          "longitude",
+          "feature_group",
+          "temperature",
+          "temperature_max",
+          "temperature_min",
+          "precipitation",
+          "humidity",
+          "wind_speed",
+          "month",
+          "day_of_year",
+          "day_of_week",
+          "target"
+        ],
+        "target_missing": 0,
+        "target_missing_frac": 0.0,
+        "target_sentinel_count": 0,
+        "target_stats": {
+          "min": 5.8,
+          "max": 35.4,
+          "mean": 22.42553448985189,
+          "std": 6.228990120106829
+        },
+        "ts_min": "2021-08-11 00:00:00",
+        "ts_max": "2026-08-07 00:00:00",
+        "n_sites": 16,
+        "duplicated_site_ts": 0,
+        "rows_per_site": {
+          "min": 1823,
+          "max": 1823
+        },
+        "median_gap_days": 1.0,
+        "max_gap_days": 1.0,
+        "mean_daily_coverage_frac": 1.0,
+        "target_is_next_temperature_frac": 1.0,
+        "missing_frac": {}
+      }
+    },
+    "real_labeled.csv": {
+      "source": "NASA POWER daily point API",
+      "provenance": "external_reanalysis",
+      "generator": "make_real_dataset.py",
+      "usable_as_real_evidence": true,
+      "units": {
+        "temperature": "degC",
+        "temperature_max": "degC",
+        "temperature_min": "degC",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "precipitation": "mm/day"
+      },
+      "stats": {
+        "rows": 1888,
+        "columns": [
+          "ts",
+          "latitude",
+          "longitude",
+          "feature_group",
+          "temperature",
+          "temperature_max",
+          "temperature_min",
+          "precipitation",
+          "humidity",
+          "wind_speed",
+          "month",
+          "day_of_year",
+          "day_of_week",
+          "target"
+        ],
+        "target_missing": 0,
+        "target_missing_frac": 0.0,
+        "target_sentinel_count": 0,
+        "target_stats": {
+          "min": 16.68,
+          "max": 34.24,
+          "mean": 26.505063559322032,
+          "std": 4.008645954844926
+        },
+        "ts_min": "2026-04-12 00:00:00",
+        "ts_max": "2026-08-07 00:00:00",
+        "n_sites": 16,
+        "duplicated_site_ts": 0,
+        "rows_per_site": {
+          "min": 118,
+          "max": 118
+        },
+        "median_gap_days": 1.0,
+        "max_gap_days": 1.0,
+        "mean_daily_coverage_frac": 1.0,
+        "target_is_next_temperature_frac": 1.0,
+        "missing_frac": {}
+      }
+    }
+  },
+  "leakage_notes": [
+    "external_readings.observed_at is NULL for most sources, so the ingestion timestamp is the observation time (late ingestion reorders the series).",
+    "external_readings has placeholder/backfill sites with provenance 'unknown' and constant values (e.g. sensor_community pm25=43.5, pm10=65); they are reported, never trained on.",
+    "The real Sensor.Community station appears under two longitudes (pm-bearing 31.424 and temperature/pressure-only 31.426).",
+    "Local real_*.csv files are LABELED: target = the NEXT day's T2M at the same site (fraction ~1.0 in the audit), so the shipped target column must be dropped at origin or it leaks the future.",
+    "openaq_labeled.csv is labeled with next-day PM2.5; it has no weather features (temperature/humidity/wind are all NaN) and two 'Cairo' entries can resolve to the same OpenAQ station.",
+    "data/nwp_era5.csv is a reanalysis for the target date, not an issued forecast: using it at the target date leaks the outcome.",
+    "data/air_labeled.csv is SYNTHETIC (generated), so it is excluded from real-evidence experiments."
+  ]
+}

@@ -122,7 +122,7 @@ async function fetchDailySeries(lat, lng, start, end) {
     // Clone `start`: advancing the caller's Date object would silently move
     // the requested window for whoever reuses it.
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      rows.push(_normalize(lat, lng, new Date(d), _simulate(lat, lng)));
+      rows.push({ ..._normalize(lat, lng, new Date(d), _simulate(lat, lng)), simulation_reason: err.message });
     }
     return rows;
   }
@@ -138,7 +138,7 @@ async function fetchByGeo(lat, lng) {
   const latest = [...rows].reverse().find(_hasMeasurement);
   if (!latest) {
     const today = _normalize(lat, lng, new Date(), _simulate(lat, lng));
-    return { ...today, precipitation_today: today.precipitation };
+    return { ...today, precipitation_today: today.precipitation, simulation_reason: 'NASA POWER returned no usable measurements in window (all missing fills)' };
   }
   return {
     ...latest,

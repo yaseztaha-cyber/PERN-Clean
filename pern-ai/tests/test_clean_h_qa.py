@@ -5,8 +5,8 @@ clean deployment: the documented scientific endpoints stay registered, the
 health probe answers, request validation rejects impossible inputs, and no
 live credential or original-workspace path leaks into app source.
 
-Known isolation gaps are encoded with ``xfail(strict=False)`` so the suite
-stays green while the gap is documented and flips to XPASS once fixed.
+Isolation properties are enforced: the clean deployment keeps the
+documented clean database/port defaults.
 """
 import re
 from pathlib import Path
@@ -112,10 +112,6 @@ def test_backend_env_resolution_stays_inside_this_project():
     assert (root / "pern-backend").is_dir()
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="KNOWN GAP: atlas DB helper falls back to the original pern_db when no .env is found",
-)
 def test_atlas_database_default_is_not_the_original_database():
     offenders = [
         str(path.relative_to(SERVICE_ROOT))
@@ -125,10 +121,6 @@ def test_atlas_database_default_is_not_the_original_database():
     assert offenders == []
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="KNOWN GAP: launcher defaults to the original AI port 8000 instead of the clean 8013",
-)
 def test_launcher_defaults_to_the_clean_port():
     source = (SERVICE_ROOT / "run_server.py").read_text(encoding="utf-8")
     assert "8013" in source

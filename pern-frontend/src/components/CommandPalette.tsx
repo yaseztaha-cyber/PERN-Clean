@@ -1,7 +1,14 @@
+/* oxlint-disable react/only-export-components */
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { Search, Monitor, Activity, Bell, Shield, FileText, Settings, Sparkles, Map, Database, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+
+/** Fired on window to open the palette from anywhere (topbar, shortcuts). */
+export const OPEN_COMMAND_PALETTE_EVENT = 'pern:open-command-palette';
+export function openCommandPalette() {
+  window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
+}
 
 interface CommandPaletteProps {
   isOpen?: boolean;
@@ -100,8 +107,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen: isOpenPr
         }
       }
     };
+    const handleOpen = () => {
+      setQuery('');
+      setSelectedIndex(0);
+      setInternalOpen(true);
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpen);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpen);
+    };
   }, [isOpen, handleClose, filtered, selectedIndex]);
 
   if (!isOpen) return null;

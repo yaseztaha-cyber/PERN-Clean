@@ -15,6 +15,7 @@ const { invalidateCache } = require('../middleware/api-cache');
 const { validate, z } = require('../middleware/validate');
 const { requireRole } = require('../middleware/rbac');
 const { resolveOrgScope } = require('../middleware/tenant');
+const mqttTopics = require('../protocols/mqtt-topics');
 const limiter = rateLimiter(60000, 60);
 // Fleet operations: admin full control, supervisor oversight, operator field ops.
 // Reads stay open to any authenticated identity (global authenticateToken).
@@ -529,11 +530,15 @@ router.post('/:id/actuator', limiter, fleetWrite, validate(deviceActuatorSchema)
   try {
     const access = await deviceAccess(req, req.params.id);
     if (!access.allowed) return denyDevice(res);
+    // With a tenant context, only devices registered in THIS deployment are
+    // addressable. An unknown id (for example an original-deployment device
+    // seen on a shared broker) must not receive commands.
+    if (req.orgId && !access.device) return denyDevice(res);
     const mqttClient = req.app.get('mqttClient');
     if (!mqttClient) {
       return sendError(res, Object.assign(new Error('MQTT not available'), { code: "INTERNAL_ERROR" }), 503);
     }
-    const topic = `pern/devices/${req.params.id}/actuators/${actuator}/command`;
+    const topic = mqttTopics.deviceCommand(req.params.id, actuator);
     const payload = {
       device: req.params.id,
       actuator,
@@ -575,9 +580,10 @@ router.post('/:id/config', limiter, fleetWrite, validate(deviceConfigSchema), as
   if (error) return sendError(res, Object.assign(new Error(error), { code: 'VALIDATION_ERROR' }), 400);
   const access = await deviceAccess(req, req.params.id);
   if (!access.allowed) return denyDevice(res);
+  if (req.orgId && !access.device) return denyDevice(res);
   const mqttClient = req.app.get('mqttClient');
   if (!mqttClient) return sendError(res, Object.assign(new Error('MQTT not available'), { code: "INTERNAL_ERROR" }), 503);
-  const topic = `pern/devices/${req.params.id}/config`;
+  const topic = mqttTopics.deviceConfig(req.params.id);
   const payload = { ...config, source: 'api', timestamp: Date.now() };
   const ok = mqttClient.publish(topic, JSON.stringify(payload));
   if (!ok) return sendError(res, Object.assign(new Error('MQTT publish failed'), { code: "INTERNAL_ERROR" }), 503);
@@ -604,6 +610,7 @@ router.post('/:id/ota', limiter, fleetWrite, validate(deviceOtaSchema), async (r
   if (built.error) return sendError(res, Object.assign(new Error(built.error), { code: 'VALIDATION_ERROR' }), 400);
   const access = await deviceAccess(req, req.params.id);
   if (!access.allowed) return denyDevice(res);
+  if (req.orgId && !access.device) return denyDevice(res);
   const mqttClient = req.app.get('mqttClient');
   const result = await publishOta(mqttClient, req.params.id, built.messages);
   if (!result.success) {

@@ -1,0 +1,894 @@
+{
+  "schemaVersion": "atlas2-bench/1.0",
+  "kind": "atlas2-bench-daily",
+  "date": "2026-12-31",
+  "createdAt": "2026-12-31T01:38:46.970Z",
+  "runs": [
+    {
+      "schemaVersion": "atlas2-bench/1.0",
+      "runId": "run-2026-12-31T01-37-39-721Z-28vr26",
+      "mode": "cli",
+      "startedAt": "2026-12-31T01:37:39.720Z",
+      "finishedAt": "2026-12-31T01:38:46.968Z",
+      "baseUrl": "http://localhost:5175",
+      "apiBase": "http://localhost:3101",
+      "options": {
+        "targets": [
+          "atlas",
+          "atlas2"
+        ],
+        "coldRuns": 3,
+        "warmRuns": 5,
+        "toggleRuns": 10,
+        "synthetic": true,
+        "syntheticCounts": [
+          10000,
+          100000
+        ],
+        "throttle": "fast-4g",
+        "cpuRate": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "headed": false,
+        "gate": false,
+        "authMode": "none"
+      },
+      "environment": {
+        "playwrightVersion": "1.62.1",
+        "browserVersion": "151.0.7922.34"
+      },
+      "status": "SKIPPED",
+      "targets": {
+        "atlas": {
+          "key": "atlas",
+          "label": "Atlas v1 — Leaflet 1.9.4 + react-leaflet 5 (current)",
+          "engine": "leaflet",
+          "status": "SKIPPED",
+          "reason": "AUTH_REQUIRED — set E2E_EMAIL/E2E_PASSWORD or enable demo login",
+          "load": {
+            "cold": {
+              "samples": [],
+              "summary": {
+                "runs": 0,
+                "timeToMapSurfaceMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToCanvasMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToFirstTileMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "firstContentfulPaintMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "domContentLoadedMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "loadEventMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskTotalMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskMaxMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskP95Ms": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "transferMb": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "atlasLayersApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "devicesApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                }
+              }
+            },
+            "warm": {
+              "samples": [],
+              "summary": {
+                "runs": 0,
+                "timeToMapSurfaceMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToCanvasMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToFirstTileMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "firstContentfulPaintMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "domContentLoadedMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "loadEventMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskTotalMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskMaxMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskP95Ms": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "transferMb": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "atlasLayersApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "devicesApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                }
+              }
+            }
+          },
+          "toggle": null,
+          "synthetic": null,
+          "probe": {
+            "outcome": "auth",
+            "reason": null,
+            "elapsedMs": 547,
+            "navError": null,
+            "state": {
+              "url": "http://localhost:5175/index.html#/login",
+              "hasLogin": true,
+              "hasNotFound": false,
+              "hasLeaflet": false,
+              "hasMapLibre": false,
+              "hasHarnessApi": false,
+              "hasHarnessDom": false,
+              "firstSeen": {
+                "login": 13378.1
+              },
+              "bodyHead": "Skip to main content PERN Platform Environmental Health Intelligence Welcome back Sign in to access your environmental monitoring dashboard Email Password Forgot password? Sign In OR Continue with Demo Account Don't have an account? Sign up"
+            }
+          }
+        },
+        "atlas2": {
+          "key": "atlas2",
+          "label": "Atlas 2.0 — MapLibre (future route)",
+          "engine": "maplibre",
+          "status": "SKIPPED",
+          "reason": "AUTH_REQUIRED — set E2E_EMAIL/E2E_PASSWORD or enable demo login",
+          "load": {
+            "cold": {
+              "samples": [],
+              "summary": {
+                "runs": 0,
+                "timeToMapSurfaceMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToCanvasMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToFirstTileMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "firstContentfulPaintMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "domContentLoadedMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "loadEventMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskTotalMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskMaxMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskP95Ms": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "transferMb": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "atlasLayersApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "devicesApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                }
+              }
+            },
+            "warm": {
+              "samples": [],
+              "summary": {
+                "runs": 0,
+                "timeToMapSurfaceMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToCanvasMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToFirstTileMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "firstContentfulPaintMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "domContentLoadedMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "loadEventMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskTotalMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskMaxMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskP95Ms": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "transferMb": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "atlasLayersApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "devicesApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                }
+              }
+            }
+          },
+          "toggle": null,
+          "synthetic": null,
+          "probe": {
+            "outcome": "auth",
+            "reason": null,
+            "elapsedMs": 530,
+            "navError": null,
+            "state": {
+              "url": "http://localhost:5175/index.html#/login",
+              "hasLogin": true,
+              "hasNotFound": false,
+              "hasLeaflet": false,
+              "hasMapLibre": false,
+              "hasHarnessApi": false,
+              "hasHarnessDom": false,
+              "firstSeen": {
+                "login": 13346.1
+              },
+              "bodyHead": "Skip to main content PERN Platform Environmental Health Intelligence Welcome back Sign in to access your environmental monitoring dashboard Email Password Forgot password? Sign In OR Continue with Demo Account Don't have an account? Sign up"
+            }
+          }
+        }
+      },
+      "budgetEvaluation": [
+        {
+          "scope": "atlas",
+          "metric": "all",
+          "status": "no-data",
+          "reason": "AUTH_REQUIRED — set E2E_EMAIL/E2E_PASSWORD or enable demo login",
+          "evaluatedAt": "2026-12-31T01:38:46.969Z"
+        },
+        {
+          "scope": "atlas2",
+          "metric": "all",
+          "status": "no-data",
+          "reason": "AUTH_REQUIRED — set E2E_EMAIL/E2E_PASSWORD or enable demo login",
+          "evaluatedAt": "2026-12-31T01:38:46.969Z"
+        }
+      ],
+      "artifacts": [
+        "D:\\YASEZ_HOME\\projects\\PERN-Clean\\.playwright-artifacts\\atlas2\\run-2026-12-31T01-37-39-721Z-28vr26-atlas-auth.png",
+        "D:\\YASEZ_HOME\\projects\\PERN-Clean\\.playwright-artifacts\\atlas2\\run-2026-12-31T01-37-39-721Z-28vr26-atlas2-auth.png"
+      ],
+      "errors": []
+    },
+    {
+      "schemaVersion": "atlas2-bench/1.0",
+      "runId": "run-2026-12-31T01-44-28-760Z-fccaz2",
+      "mode": "cli",
+      "startedAt": "2026-12-31T01:44:28.760Z",
+      "finishedAt": "2026-12-31T01:44:52.476Z",
+      "baseUrl": "http://localhost:5175",
+      "apiBase": "http://localhost:3101",
+      "options": {
+        "targets": [
+          "atlas2"
+        ],
+        "coldRuns": 3,
+        "warmRuns": 5,
+        "toggleRuns": 10,
+        "synthetic": true,
+        "syntheticCounts": [
+          10000,
+          100000
+        ],
+        "throttle": "fast-4g",
+        "cpuRate": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "headed": false,
+        "gate": false,
+        "authMode": "none"
+      },
+      "environment": {
+        "playwrightVersion": "1.62.1",
+        "browserVersion": "151.0.7922.34"
+      },
+      "status": "SKIPPED",
+      "targets": {
+        "atlas2": {
+          "key": "atlas2",
+          "label": "Atlas 2.0 — MapLibre (future route)",
+          "engine": "maplibre",
+          "status": "SKIPPED",
+          "reason": "AUTH_REQUIRED — set E2E_EMAIL/E2E_PASSWORD or enable demo login",
+          "load": {
+            "cold": {
+              "samples": [],
+              "summary": {
+                "runs": 0,
+                "timeToMapSurfaceMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToCanvasMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToFirstTileMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "firstContentfulPaintMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "domContentLoadedMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "loadEventMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskTotalMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskMaxMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskP95Ms": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "transferMb": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "atlasLayersApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "devicesApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                }
+              }
+            },
+            "warm": {
+              "samples": [],
+              "summary": {
+                "runs": 0,
+                "timeToMapSurfaceMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToCanvasMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "timeToFirstTileMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "firstContentfulPaintMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "domContentLoadedMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "loadEventMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskTotalMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskMaxMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "longTaskP95Ms": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "transferMb": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "atlasLayersApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                },
+                "devicesApiMs": {
+                  "n": 0,
+                  "min": null,
+                  "median": null,
+                  "p75": null,
+                  "p95": null,
+                  "max": null,
+                  "mean": null
+                }
+              }
+            }
+          },
+          "toggle": null,
+          "synthetic": null,
+          "probe": {
+            "outcome": "auth",
+            "reason": null,
+            "elapsedMs": 639,
+            "navError": null,
+            "state": {
+              "url": "http://localhost:5175/index.html#/login",
+              "hasLogin": true,
+              "hasNotFound": false,
+              "hasLeaflet": false,
+              "hasMapLibre": false,
+              "hasHarnessApi": false,
+              "hasHarnessDom": false,
+              "firstSeen": {
+                "login": 13826.5
+              },
+              "bodyHead": "Skip to main content PERN Platform Environmental Health Intelligence Welcome back Sign in to access your environmental monitoring dashboard Email Password Forgot password? Sign In OR Continue with Demo Account Don't have an account? Sign up"
+            }
+          }
+        }
+      },
+      "budgetEvaluation": [
+        {
+          "scope": "atlas2",
+          "metric": "all",
+          "status": "no-data",
+          "reason": "AUTH_REQUIRED — set E2E_EMAIL/E2E_PASSWORD or enable demo login",
+          "evaluatedAt": "2026-12-31T01:44:52.477Z"
+        }
+      ],
+      "artifacts": [
+        "D:\\YASEZ_HOME\\projects\\PERN-Clean\\.playwright-artifacts\\atlas2\\run-2026-12-31T01-44-28-760Z-fccaz2-atlas2-auth.png"
+      ],
+      "errors": []
+    }
+  ],
+  "updatedAt": "2026-12-31T01:44:52.479Z"
+}

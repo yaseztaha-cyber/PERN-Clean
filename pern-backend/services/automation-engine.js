@@ -7,6 +7,7 @@
 const fetch = require('node-fetch');
 const db = require('../db');
 const logger = require('../utils/logger');
+const mqttTopics = require('../protocols/mqtt-topics');
 
 let mqttClientRef = null;
 let broadcastAlertRef = null;
@@ -222,6 +223,7 @@ class AutomationEngine {
         value: currentValue,
         severity: rule.severity || 'warning',
         message,
+        organizationId: rule.organization_id || 'default',
       });
 
       if (broadcastAlertRef) {
@@ -240,7 +242,20 @@ class AutomationEngine {
 
     // 3. Server-side actuator MQTT command (if rule has an action with device/actuator)
     if (rule.action && rule.action.device && rule.action.actuator && mqttClientRef && mqttClientRef.connected) {
-      const actuatorTopic = `pern/devices/${rule.action.device}/actuators/${rule.action.actuator}/command`;
+      // Device ownership gate: a rule may only actuate a device registered in
+      // THIS deployment and owned by the rule's organization. Without it a
+      // rule could publish commands to an arbitrary device id (for example an
+      // original-deployment device on a shared broker).
+      const target = await db.getDevice(rule.action.device).catch(() => null);
+      const targetOrg = target ? (target.organization_id || 'default') : null;
+      const ruleOrg = rule.organization_id || 'default';
+      if (!target || (ruleOrg !== '*' && targetOrg !== ruleOrg)) {
+        logger.warn('[AutomationEngine] Actuator command suppressed: target device is not owned by the rule organization', {
+          ruleId: rule.id, targetDevice: rule.action.device, ruleOrg, targetOrg,
+        });
+        return;
+      }
+      const actuatorTopic = mqttTopics.deviceCommand(rule.action.device, rule.action.actuator);
       const payload = JSON.stringify(buildActuatorPayload(rule));
       mqttClientRef.publish(actuatorTopic, payload, { qos: 1 }, (err) => {
         if (err) {

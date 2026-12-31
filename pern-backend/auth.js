@@ -101,6 +101,85 @@ function grantDemoIdentity(req) {
   return { ...DEMO_USER };
 }
 
+// ---------------------------------------------------------------------------
+// Access-token revocation denylist (short-lived, process-local)
+// ---------------------------------------------------------------------------
+// Access tokens stay stateless and short-lived (JWT_ACCESS_EXPIRES, 15m by
+// default), so the refresh session is the source of truth for revocation.
+// This denylist closes most of the gap between an explicit revocation event
+// (logout, logout-all, refresh-token reuse detection) and that expiry: the
+// instance that handled the event rejects the access token immediately.
+// It is deliberately bounded (TTL + max entries) and NOT shared between
+// instances - other replicas still rely on the short token lifetime.
+const ACCESS_DENYLIST_TTL_MS = (() => {
+  const configured = Number(process.env.ACCESS_DENYLIST_TTL_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 16 * 60 * 1000;
+})();
+const ACCESS_DENYLIST_MAX = 10000;
+const _deniedSessions = new Map(); // session id -> expiresAt
+const _deniedFamilies = new Map(); // session family -> expiresAt
+const _deniedUsers = new Map(); // user id -> { revokedAtSec, expiresAt }
+
+function _pruneDenylist(now = Date.now()) {
+  for (const map of [_deniedSessions, _deniedFamilies, _deniedUsers]) {
+    for (const [key, value] of map) {
+      const expiresAt = typeof value === 'number' ? value : value.expiresAt;
+      if (expiresAt <= now) map.delete(key);
+    }
+    // Bound memory: a flood of revocations must not grow unbounded.
+    while (map.size > ACCESS_DENYLIST_MAX) map.delete(map.keys().next().value);
+  }
+}
+
+/**
+ * Records an explicit revocation so already-issued access tokens are refused
+ * by this process. Accepts any combination of session id, session family, and
+ * user id. Never throws.
+ */
+function noteAccessTokenRevoked({ sessionId, family, userId } = {}) {
+  try {
+    const expiresAt = Date.now() + ACCESS_DENYLIST_TTL_MS;
+    if (sessionId) _deniedSessions.set(String(sessionId), expiresAt);
+    if (family) _deniedFamilies.set(String(family), expiresAt);
+    if (userId) {
+      _deniedUsers.set(String(userId), {
+        revokedAtSec: Math.floor(Date.now() / 1000),
+        expiresAt,
+      });
+    }
+    _pruneDenylist();
+  } catch { /* revocation bookkeeping must never break the caller */ }
+}
+
+/**
+ * True when a verified access-token payload was explicitly revoked. Session
+ * and family entries always win; the user-level entry only covers tokens
+ * issued at or before the revocation (iat, second precision).
+ */
+function isAccessTokenRevoked(decoded) {
+  if (!decoded || typeof decoded !== 'object') return false;
+  _pruneDenylist();
+  if (typeof decoded.sid === 'string' && decoded.sid) {
+    if (_deniedSessions.has(decoded.sid)) return true;
+    const family = decoded.sid.split('.')[0];
+    if (family && _deniedFamilies.has(family)) return true;
+  }
+  if (typeof decoded.sub === 'string' && decoded.sub) {
+    const entry = _deniedUsers.get(decoded.sub);
+    if (entry && (typeof decoded.iat !== 'number' || decoded.iat <= entry.revokedAtSec)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Test-only: clears the denylist between cases. */
+function _resetAccessDenylist() {
+  _deniedSessions.clear();
+  _deniedFamilies.clear();
+  _deniedUsers.clear();
+}
+
 /**
  * Express middleware for verifying JWT tokens.
  * Supports local self-hosted JWT and Logto OIDC tokens.
@@ -138,6 +217,14 @@ async function authenticateToken(req, res, next) {
     if (decoded && (decoded.type === 'refresh' || decoded.type === '2fa-pending')) {
       return sendError(res, Object.assign(
         new Error('Unauthorized: token type is not valid for API access'),
+        { code: 'UNAUTHORIZED' },
+      ), 401);
+    }
+    // Explicitly revoked access token (logout / logout-all / refresh reuse):
+    // the short-lived denylist refuses it before its natural expiry.
+    if (isAccessTokenRevoked(decoded)) {
+      return sendError(res, Object.assign(
+        new Error('Unauthorized: token has been revoked'),
         { code: 'UNAUTHORIZED' },
       ), 401);
     }
@@ -194,4 +281,8 @@ module.exports = {
   isLoopbackIp,
   getRemoteAddress,
   grantDemoIdentity,
+  noteAccessTokenRevoked,
+  isAccessTokenRevoked,
+  _resetAccessDenylist,
+  ACCESS_DENYLIST_TTL_MS,
 };

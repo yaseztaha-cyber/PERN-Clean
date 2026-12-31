@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { PageHeader, Card, Pill, Btn, SectionTitle, fmt } from '../components/ui';
+import { Pill, Btn, fmt } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 import { calculateScientificEHI } from '../lib/scientific-ehi';
 import { calculateAQI, calculateWQI } from '../lib/virtual-sensors';
 import { ThermometerSun, Droplet, Wind, Cloud, Beaker, Waves, Eye, Volume2, Gauge, RotateCcw, Save, Download, Upload, BarChart3 } from 'lucide-react';
@@ -9,6 +10,7 @@ import { useI18n } from '../lib/i18n';
 import { useData } from '../lib/data-provider';
 import { showToast } from '../components/Toast';
 import type { Scenario } from '../lib/types';
+import { PageIntro, ContinueTo } from '../components/ux1/PageIntro';
 
 const SENSORS = [
   { key: 'pm25', label: 'PM2.5', icon: Wind, range: [0, 150], step: 0.5, unit: 'µg/m³' },
@@ -137,41 +139,46 @@ export default function DigitalTwinPage() {
   const ehiColorHex = ehi >= 70 ? '#10b981' : ehi >= 40 ? '#f59e0b' : '#ef4444';
   const ehiLabel = ehi >= 70 ? t('common.status.good', 'Good') : ehi >= 40 ? t('common.status.moderate', 'Moderate') : t('digitalTwin.ehi.poor', 'Poor');
   const ehiPillTone = ehi >= 70 ? 'emerald' as const : ehi >= 40 ? 'amber' as const : 'rose' as const;
+  const passCount = complianceData.filter(c => c.pass).length;
 
   return (
-    <div className="max-w-[1200px] mx-auto">
-      <PageHeader title={t('digitalTwin.title', 'Digital Twin Simulator')} subtitle={t('digitalTwin.subtitle', 'Adjust sensor values to see real-time impact on EHI')}
-        right={
-          <div className="flex items-center gap-2">
-            <Pill tone={ehiPillTone}>{ehiLabel} — EHI {fmt(ehi)}</Pill>
+    <div className="mx-auto max-w-[1200px]">
+      <PageBar
+        eyebrow="Intelligence"
+        title={t('digitalTwin.title', 'Digital Twin Simulator')}
+        context={<><span>{t('digitalTwin.subtitle', 'Adjust sensor values to see the simulated impact on EHI. This is a what-if model, not a measurement and not a forecast.')}</span><Pill tone="amber">{t('digitalTwin.simulatedBadge', 'SIMULATED')}</Pill><Pill tone={ehiPillTone}>{t('digitalTwin.simulatedEhi', 'Simulated')} {ehiLabel} — EHI {fmt(ehi)}</Pill></>}
+        actions={
+          <>
             <Btn onClick={resetAll} size="sm" aria-label={t('digitalTwin.reset', 'Reset')}><RotateCcw size={14} /></Btn>
             <Btn onClick={saveScenario} variant="primary" size="sm"><Save size={12} /> {t('common.save', 'Save')}</Btn>
             <Btn onClick={exportScenarios} size="sm" aria-label={t('digitalTwin.exportScenarios', 'Export scenarios')}><Download size={14} /></Btn>
             <Btn onClick={importScenarios} size="sm" aria-label={t('digitalTwin.importScenarios', 'Import scenarios')}><Upload size={14} /></Btn>
-          </div>
-        } />
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 grid-entrance">
-        <Card className="text-center" hover={false}>
-          <div className="text-2xl font-bold" style={{ color: ehiColor }}>{fmt(ehi)}</div>
-          <div className="text-[10px] text-[var(--text-disabled)] uppercase">{t('digitalTwin.ehiScore', 'EHI Score')}</div>
-        </Card>
-        <Card className="text-center" hover={false}>
-          <div className="text-2xl font-bold text-[var(--cyan)]">{fmt(aqi?.value)}</div>
-          <div className="text-[10px] text-[var(--text-disabled)] uppercase">{t('digitalTwin.aqi', 'AQI')}</div>
-        </Card>
-        <Card className="text-center" hover={false}>
-          <div className="text-2xl font-bold text-[var(--cyan)]">{fmt(wqi?.value)}</div>
-          <div className="text-[10px] text-[var(--text-disabled)] uppercase">{t('digitalTwin.wqi', 'WQI')}</div>
-        </Card>
-        <Card className="text-center" hover={false}>
-          <div className="text-2xl font-bold">{scenarios.length}</div>
-          <div className="text-[10px] text-[var(--text-disabled)] uppercase">{t('digitalTwin.scenariosSaved', 'Scenarios Saved')}</div>
-        </Card>
+      <PageIntro
+        question={t('digitalTwin.intro.question', 'What would the index be if conditions changed?')}
+        detail={t('digitalTwin.intro.detail', 'Every value on this page is a simulated what-if, including the presets. Saved scenarios live only in this browser tab — export them as JSON to keep them. For measured evidence, use Observatory or Compliance.')}
+        next={[{ label: t('digitalTwin.intro.nextCompliance', 'Check measured compliance'), to: '/compliance' }, { label: t('digitalTwin.intro.nextObservatory', 'Open Observatory'), to: '/observatory' }, { label: t('digitalTwin.intro.nextSensors', 'Open Live Sensors'), to: '/sensors' }]}
+      />
+
+      <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--border)] md:grid-cols-4">
+        {[
+          { value: fmt(ehi), label: t('digitalTwin.ehiScore', 'Simulated EHI Score'), color: ehiColor },
+          { value: fmt(aqi?.value), label: t('digitalTwin.aqi', 'Simulated AQI'), color: 'var(--cyan)' },
+          { value: fmt(wqi?.value), label: t('digitalTwin.wqi', 'Simulated WQI'), color: 'var(--cyan)' },
+          { value: scenarios.length, label: t('digitalTwin.scenariosSaved', 'Scenarios Saved'), color: 'var(--text-primary)' },
+        ].map(s => (
+          <div key={s.label} className="bg-[var(--bg-0)] px-4 py-3 text-center">
+            <div className="text-2xl font-semibold tabular-nums" style={{ color: s.color }}>{s.value}</div>
+            <div className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)]">{s.label}</div>
+          </div>
+        ))}
       </div>
 
-      <SectionTitle>{t('digitalTwin.quickPresets', 'Quick Presets')}</SectionTitle>
-      <div className="flex gap-2 mb-6 flex-wrap grid-entrance" role="group" aria-label={t('digitalTwin.quickPresets', 'Quick presets')}>
+      <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label={t('digitalTwin.quickPresets', 'Quick presets')}>
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{t('digitalTwin.quickPresets', 'Illustrative presets (invented values, not observations)')}</span>
         {PRESETS.map(p => (
           <Btn key={p.name} onClick={() => loadPreset(p)} variant="ghost" size="sm">
             {t(PRESET_KEYS[p.name] ?? p.name, p.name)}
@@ -179,72 +186,81 @@ export default function DigitalTwinPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6 grid-entrance">
-        <div className="lg:col-span-2 space-y-2">
-          {SENSORS.map(s => (
-            <Card key={s.key} hover={false} className="py-3 px-4">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <s.icon size={14} className="text-[var(--emerald)]" />
-                  {t(`digitalTwin.sensor.${s.key}`, s.label)}
+      <div className="mt-8 grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Section title="Sensors" desc="Drag a value to test a what-if scenario. The index recomputes immediately; nothing is written to the device.">
+          <div className="border-t border-[var(--border)]">
+            {SENSORS.map(s => (
+              <div key={s.key} className="border-b border-[var(--border)] py-2.5">
+                <div className="mb-1.5 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+                    <s.icon size={14} className="text-[var(--emerald)]" />
+                    {t(`digitalTwin.sensor.${s.key}`, s.label)}
+                  </span>
+                  <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">{fmt(sensors[s.key])} {s.unit}</span>
                 </div>
-                <span className="font-mono text-xs text-[var(--text-secondary)]">{fmt(sensors[s.key])} {s.unit}</span>
-              </div>
-              <input type="range" min={s.range[0]} max={s.range[1]} step={s.step} value={sensors[s.key] || 0}
-                onChange={e => updateSensor(s.key, parseFloat(e.target.value))}
-                className="w-full h-1.5 bg-[var(--surface)] rounded-full appearance-none cursor-pointer accent-[var(--emerald)]"
-                aria-label={t('digitalTwin.sensorSlider', '{name} slider', { name: t(`digitalTwin.sensor.${s.key}`, s.label) })} />
-              <div className="flex justify-between text-[9px] text-[var(--text-disabled)] mt-1">
-                <span>{fmt(s.range[0])}</span><span>{fmt(s.range[1])} {s.unit}</span>
-              </div>
-            </Card>
-          ))}
-        </div>
-
-        <div className="space-y-4">
-          {simHistory.length > 1 && (
-            <Card hover={false}>
-              <SectionTitle>{t('digitalTwin.ehiOverTime', 'EHI Over Time')}</SectionTitle>
-              <ResponsiveContainer width="100%" height={150}>
-                <AreaChart data={simHistory.map(h => ({ t: new Date(h.time).toLocaleTimeString(), ehi: h.ehi }))}>
-                  <ChartGrid />
-                  <XAxis dataKey="t" tick={CHART_TICK} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
-                  <Area type="monotone" dataKey="ehi" name="EHI" stroke={ehiColorHex} fill={ehiColorHex} fillOpacity={0.2} activeDot={{ r: 4, strokeWidth: 0 }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </Card>
-          )}
-
-          {/* Compliance Checks */}
-          <Card hover={false}>
-            <SectionTitle><span className="flex items-center gap-2"><BarChart3 size={14} className="text-[var(--violet)]" />{t('digitalTwin.compliance', 'Compliance')}</span></SectionTitle>
-            <div className="space-y-1.5">
-              {complianceData.map((c, i) => (
-                <div key={i} className="flex items-center justify-between text-xs py-1">
-                  <span className="text-[var(--text-secondary)]">{c.body} {c.param}</span>
-                  <Pill tone={c.pass ? 'emerald' : 'rose'}>{c.pass ? t('digitalTwin.compliance.pass', 'PASS') : t('digitalTwin.compliance.fail', 'FAIL')}</Pill>
+                <input type="range" min={s.range[0]} max={s.range[1]} step={s.step} value={sensors[s.key] || 0}
+                  onChange={e => updateSensor(s.key, parseFloat(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--surface)] accent-[var(--emerald)]"
+                  aria-label={t('digitalTwin.sensorSlider', '{name} slider', { name: t(`digitalTwin.sensor.${s.key}`, s.label) })} />
+                <div className="mt-1 flex justify-between text-[9px] text-[var(--text-tertiary)]">
+                  <span>{fmt(s.range[0])}</span><span>{fmt(s.range[1])} {s.unit}</span>
                 </div>
-              ))}
-            </div>
-          </Card>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <aside className="min-w-0 space-y-8">
+          <section aria-labelledby="twin-chart">
+            <h2 id="twin-chart" className="mb-1.5 text-[15px] font-semibold">{t('digitalTwin.ehiOverTime', 'EHI Over Time')}</h2>
+            {simHistory.length > 1 ? (
+              <Panel className="pt-3">
+                <ResponsiveContainer width="100%" height={150}>
+                  <AreaChart data={simHistory.map(h => ({ t: new Date(h.time).toLocaleTimeString(), ehi: h.ehi }))}>
+                    <ChartGrid />
+                    <XAxis dataKey="t" tick={CHART_TICK} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={CHART_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip content={<ChartTooltip />} cursor={CHART_CURSOR} />
+                    <Area type="monotone" dataKey="ehi" name="EHI" stroke={ehiColorHex} fill={ehiColorHex} fillOpacity={0.2} activeDot={{ r: 4, strokeWidth: 0 }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </Panel>
+            ) : (
+              <EmptyNote title="No saved points yet">Save a scenario to start the history.</EmptyNote>
+            )}
+          </section>
+
+          <section aria-labelledby="twin-compliance">
+            <h2 id="twin-compliance" className="mb-1.5 flex items-center gap-2 text-[15px] font-semibold"><BarChart3 size={14} className="text-[var(--violet)]" />{t('digitalTwin.compliance', 'Compliance')}</h2>
+            <Facts items={complianceData.map((c, i) => [
+              `${c.body} ${c.param}`,
+              <Pill key={i} tone={c.pass ? 'emerald' : 'rose'}>{c.pass ? t('digitalTwin.compliance.pass', 'PASS') : t('digitalTwin.compliance.fail', 'FAIL')}</Pill>,
+            ])} />
+            <div className="mt-2"><Tag tone={passCount === complianceData.length ? 'accent' : 'amber'}>{passCount}/{complianceData.length} checks pass</Tag></div>
+            <p className="mt-2 text-[11px] text-[var(--text-tertiary)]">{t('digitalTwin.complianceNote', 'Illustrative thresholds applied to the simulated values above — not an official compliance determination. See the Compliance page for standards checked against measured readings.')}</p>
+          </section>
 
           {scenarios.length > 0 && (
-            <Card hover={false}>
-              <SectionTitle>{t('digitalTwin.savedScenarios', 'Saved Scenarios ({count})', { count: String(scenarios.length) })}</SectionTitle>
-              <div className="space-y-1 max-h-[300px] overflow-y-auto">
+            <section aria-labelledby="twin-scenarios">
+              <h2 id="twin-scenarios" className="mb-1.5 text-[15px] font-semibold">{t('digitalTwin.savedScenarios', 'Saved Scenarios ({count})', { count: String(scenarios.length) })}</h2>
+              <div className="max-h-[300px] overflow-y-auto">
                 {[...scenarios].reverse().map((s, i) => (
-                  <div key={i} className="flex items-center justify-between py-2 px-2 rounded text-xs hover:bg-[var(--surface)]">
-                    <span className="text-[var(--text-secondary)] truncate">{s.name}</span>
+                  <div key={i} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2 text-xs last:border-0">
+                    <span className="truncate text-[var(--text-secondary)]">{s.name}</span>
                     <Pill tone={s.ehi >= 70 ? 'emerald' : s.ehi >= 40 ? 'amber' : 'rose'}>EHI {fmt(s.ehi)}</Pill>
                   </div>
                 ))}
               </div>
-            </Card>
+            </section>
           )}
-        </div>
+        </aside>
       </div>
+
+      <ContinueTo steps={[
+        { label: t('digitalTwin.continue.compliance', 'Compliance (measured)'), to: '/compliance' },
+        { label: t('digitalTwin.continue.observatory', 'Observatory'), to: '/observatory' },
+        { label: t('digitalTwin.continue.sensors', 'Live Sensors'), to: '/sensors' },
+      ]} />
     </div>
   );
 }

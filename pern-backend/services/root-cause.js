@@ -19,6 +19,7 @@ const db = require('../db');
 const aiProvider = require('./ai-provider');
 const llmClient = require('./llm-client');
 const { referencesForSensor } = require('./ai-references');
+const interpretation = require('./environmental-interpretation');
 
 function isFiniteNumber(v) {
   return typeof v === 'number' && Number.isFinite(v);
@@ -172,16 +173,49 @@ Provide root cause analysis grounded in these readings.`;
     const rootCause = typeof data.rootCause === 'string' && data.rootCause.trim().length > 0
       ? data.rootCause.trim().slice(0, 1000)
       : 'Unable to determine root cause from the supplied readings';
+    const factors = toStringList(data.factors);
+    const recommendations = toStringList(data.recommendations);
+
+    // Evidence guard: the LLM may only quote numbers that were supplied
+    // (current value, threshold, recent readings, reading count). Prose
+    // carrying an invented measurement/threshold/timestamp is rejected
+    // wholesale and replaced with an honest insufficient-attribution
+    // result — causes stay hypotheses over the supplied readings only.
+    const allowedNumbers = [
+      ...(hasCurrentValue ? [value] : []),
+      ...(hasThreshold ? [threshold] : []),
+      ...values,
+      values.length,
+    ];
+    const unbacked = interpretation.unbackedNumbers(
+      [rootCause, ...factors, ...recommendations].join('\n'),
+      allowedNumbers,
+    );
+    if (unbacked.length) {
+      return {
+        rootCause: `Insufficient grounded evidence to determine a root cause for ${sensorKey} from the supplied readings; no causal attribution is made. The generated explanation was rejected because it quoted numbers absent from the supplied evidence.`,
+        factors: [],
+        confidence: 0,
+        recommendations: ['Inspect the referenced readings and neighbouring records before attributing a cause.'],
+        references,
+        grounded: values.length > 0 || hasCurrentValue,
+        evidence,
+        model: meta?.model || null,
+        llm_rejected: true,
+        unbacked_numbers: unbacked,
+      };
+    }
 
     return {
       rootCause,
-      factors: toStringList(data.factors),
+      factors,
       confidence: clampConfidence(data.confidence, confidenceCap),
-      recommendations: toStringList(data.recommendations),
+      recommendations,
       references,
       grounded: values.length > 0 || hasCurrentValue,
       evidence,
       model: meta?.model || null,
+      llm_rejected: false,
     };
   }
 }

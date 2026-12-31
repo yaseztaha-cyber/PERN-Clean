@@ -66,18 +66,27 @@ async function enqueueJob(poolArg, { fieldId, acquisitionId, jobType = JOB_TYPE,
   return { job: existing.rows[0] || null, created: false };
 }
 
-async function claimNextJob(pool) {
+async function claimNextJob(pool, { organizationId = null } = {}) {
+  // Optional tenant filter: a tenant-triggered drain must never claim another
+  // tenant's field. The scheduler calls without it and drains every tenant.
+  const params = [];
+  let orgFilter = '';
+  if (organizationId) {
+    params.push(organizationId);
+    orgFilter = ` AND field_id IN (SELECT id FROM agri_fields WHERE COALESCE(owner_org, 'default') = $${params.length})`;
+  }
   const { rows } = await pool.query(
     `UPDATE agri_processing_jobs
         SET status = 'running', attempts = attempts + 1, started_at = NOW(), updated_at = NOW(), error = NULL
       WHERE id = (
         SELECT id FROM agri_processing_jobs
          WHERE status = 'pending' AND attempts < max_attempts
-           AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
+           AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())${orgFilter}
          ORDER BY created_at ASC
          FOR UPDATE SKIP LOCKED
          LIMIT 1)
-       RETURNING *`
+       RETURNING *`,
+    params
   );
   return rows[0] || null;
 }
@@ -168,11 +177,11 @@ async function executeJob(pool, job, deps = {}) {
  * Drain up to `limit` pending jobs. One worker loop; the scheduler calls
  * this every minute. Returns a small summary.
  */
-async function processPendingJobs(poolArg, { limit = 5, deps } = {}) {
+async function processPendingJobs(poolArg, { limit = 5, deps, organizationId = null } = {}) {
   const pool = poolArg || db.pool;
   const summary = { processed: 0, succeeded: 0, failed: 0, retried: 0, exhausted: 0 };
   for (let i = 0; i < limit; i++) {
-    const job = await claimNextJob(pool);
+    const job = await claimNextJob(pool, { organizationId });
     if (!job) break;
     summary.processed++;
     try {
@@ -188,20 +197,43 @@ async function processPendingJobs(poolArg, { limit = 5, deps } = {}) {
   return summary;
 }
 
-async function listJobs(poolArg, { fieldId = null, limit = 50 } = {}) {
+async function listJobs(poolArg, { fieldId = null, limit = 50, organizationId = null } = {}) {
   const pool = poolArg || db.pool;
   const capped = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
-  const { rows } = fieldId
-    ? await pool.query('SELECT * FROM agri_processing_jobs WHERE field_id = $1 ORDER BY created_at DESC LIMIT $2', [fieldId, capped])
-    : await pool.query('SELECT * FROM agri_processing_jobs ORDER BY created_at DESC LIMIT $1', [capped]);
+  if (fieldId) {
+    const { rows } = await pool.query('SELECT * FROM agri_processing_jobs WHERE field_id = $1 ORDER BY created_at DESC LIMIT $2', [fieldId, capped]);
+    return rows;
+  }
+  if (organizationId) {
+    // Jobs belong to the org that owns their field.
+    const { rows } = await pool.query(
+      `SELECT j.* FROM agri_processing_jobs j
+         JOIN agri_fields f ON f.id = j.field_id
+        WHERE COALESCE(f.owner_org, 'default') = $1
+        ORDER BY j.created_at DESC LIMIT $2`,
+      [organizationId, capped]
+    );
+    return rows;
+  }
+  const { rows } = await pool.query('SELECT * FROM agri_processing_jobs ORDER BY created_at DESC LIMIT $1', [capped]);
   return rows;
 }
 
-async function getQueueStats(poolArg, fieldId = null) {
+async function getQueueStats(poolArg, fieldId = null, organizationId = null) {
   const pool = poolArg || db.pool;
-  const { rows } = fieldId
-    ? await pool.query('SELECT status, count(*)::int AS count FROM agri_processing_jobs WHERE field_id = $1 GROUP BY status', [fieldId])
-    : await pool.query('SELECT status, count(*)::int AS count FROM agri_processing_jobs GROUP BY status');
+  let rows;
+  if (fieldId) {
+    ({ rows } = await pool.query('SELECT status, count(*)::int AS count FROM agri_processing_jobs WHERE field_id = $1 GROUP BY status', [fieldId]));
+  } else if (organizationId) {
+    ({ rows } = await pool.query(
+      `SELECT j.status, count(*)::int AS count FROM agri_processing_jobs j
+         JOIN agri_fields f ON f.id = j.field_id
+        WHERE COALESCE(f.owner_org, 'default') = $1 GROUP BY j.status`,
+      [organizationId]
+    ));
+  } else {
+    ({ rows } = await pool.query('SELECT status, count(*)::int AS count FROM agri_processing_jobs GROUP BY status'));
+  }
   const counts = { pending: 0, running: 0, succeeded: 0, failed: 0 };
   for (const r of rows) counts[r.status] = r.count;
   return counts;

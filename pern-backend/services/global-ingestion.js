@@ -9,6 +9,7 @@ const logger = require('../utils/logger');
 const db = require('../db');
 const normalizer = require('./data-normalizer');
 const trustEngine = require('./trust-engine');
+const mqttTopics = require('../protocols/mqtt-topics');
 const waqi = require('./sources/waqi-source');
 const openaq = require('./sources/openaq-source');
 const sensorCommunity = require('./sources/sensor-community-source');
@@ -17,6 +18,12 @@ const sentinel5p = require('./sources/sentinel5p-source');
 const power = require('./sources/power-source');
 const cams = require('./sources/cams-source');
 const openMeteo = require('./sources/open-meteo-source');
+const runLedger = require('./ingestion-runs');
+
+// Stage-2 W6 bounds: in-memory dedupe keys are FIFO-capped so a long-lived
+// scheduler process cannot grow them without limit.
+const MAX_SEEN_DEDUPE_KEYS = 20000;
+const DEFAULT_FETCH_TIMEOUT_MS = 30000;
 
 const ADAPTERS = {
   waqi,
@@ -61,6 +68,43 @@ class GlobalIngestionEngine {
     this.mqttClient = null;
     this.lastRunAt = null;
     this.MAX_READINGS = 10000;
+    // W6: idempotency guard. Keys are added ONLY after a successful persist,
+    // so a failed insert can be retried by the next run (see _dedupeInfo).
+    this._seenDedupeKeys = new Set();
+    this._dedupePool = null;
+  }
+
+  /** Optional fake/real pool enabling the DB-side dedupe check. */
+  setDedupePool(pool) {
+    this._dedupePool = pool && typeof pool.query === 'function' ? pool : null;
+  }
+
+  getDedupePool() { return this._dedupePool; }
+
+  /** The run ledger (in-memory; see ingestion-runs.js — no table exists yet). */
+  getRunLedger() { return runLedger; }
+
+  getLastRunSummary() { return runLedger.latest(); }
+
+  getCheckpoints() { return runLedger.allCheckpoints(); }
+
+  /** Engine-level fetch timeout (adapters also self-timeout; this bounds a hanging adapter). */
+  _fetchTimeoutMs() {
+    const n = Number(process.env.PERN_INGESTION_TIMEOUT_MS);
+    return Number.isFinite(n) && n > 0 ? n : DEFAULT_FETCH_TIMEOUT_MS;
+  }
+
+  _withTimeout(promise, sourceId) {
+    const ms = this._fetchTimeoutMs();
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${sourceId}: adapter fetch timeout after ${ms}ms`)), ms);
+      if (typeof timer.unref === 'function') timer.unref();
+    });
+    // Attach a catch so a late adapter rejection after a timeout win is not
+    // an unhandled rejection.
+    const guarded = Promise.resolve(promise).catch((err) => { throw err; });
+    return Promise.race([guarded, timeout]).finally(() => clearTimeout(timer));
   }
 
   setMqttClient(client) {
@@ -103,11 +147,21 @@ class GlobalIngestionEngine {
       created_at: prev.created_at || new Date().toISOString(),
     };
     this.registry.set(id, entry);
-    db.upsertGlobalDataSource({
-      name: entry.name, type: entry.type, apiEndpoint: entry.api_endpoint,
-      country: entry.country, active: entry.active,
-      confidenceWeight: entry.base_trust, priority: entry.priority,
-    });
+    // W6 isolation: a DB/registry write failure must never abort a scan or
+    // its sibling sources (previously an un-awaited rejection / sync throw
+    // here propagated into runGlobalScan's sequential loop).
+    try {
+      const p = db.upsertGlobalDataSource({
+        name: entry.name, type: entry.type, apiEndpoint: entry.api_endpoint,
+        country: entry.country, active: entry.active,
+        confidenceWeight: entry.base_trust, priority: entry.priority,
+      });
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => logger.warn(`[Ingestion] upsertGlobalDataSource failed for ${id}`, { error: err && err.message }));
+      }
+    } catch (err) {
+      logger.warn(`[Ingestion] upsertGlobalDataSource failed for ${id}`, { error: err && err.message });
+    }
     return entry;
   }
 
@@ -154,7 +208,9 @@ class GlobalIngestionEngine {
    * and UIs can distinguish missing config from outages from empty results.
    */
   _classifyFailure(sourceId, err) {
-    const msg = (err && err.message) || '';
+    // An adapter fallback carries the provider's real failure after this
+    // prefix; classify the cause, not the word "synthetic".
+    const msg = ((err && err.message) || '').replace(/^adapter fell back to synthetic data:\s*/i, '');
     const adapter = this._adapterFor(sourceId);
     if (adapter && typeof adapter.isConfigured === 'function' && !adapter.isConfigured()) {
       return 'missing_config';
@@ -172,84 +228,296 @@ class GlobalIngestionEngine {
     return 'internal';
   }
 
+  /**
+   * W6 dedupe identity: provider + provider-supplied source_id/event_id (or
+   * station_id fallback) + observed_at (or row timestamp) + sorted parameter
+   * names. Returns null when the adapter supplied no stable identity — the
+   * generated `${type}_${Date.now()}` id can never dedupe honestly, and such
+   * rows are documented as adapter fixes (docs/phase11/W6_PROGRESS.md).
+   * The external_readings schema has no unique constraint and stores all
+   * parameters in one jsonb blob, so parameter-level dedupe is enforced by
+   * this in-memory key; the DB check (when a pool is configured) matches the
+   * row identity (source_type, source_id, observed_at) only.
+   */
+  _dedupeInfo(normalized, raw) {
+    const providerSourceId = raw && (raw.source_id || raw.event_id);
+    const stationId = raw && raw.station_id;
+    const identity = providerSourceId || stationId;
+    if (!identity) return { key: null, sourceId: null };
+    const observed = normalized.observed_at || normalized.timestamp || '';
+    const params = Object.keys(normalized.parameters || {}).sort().join(',');
+    return {
+      key: `${normalized.source_type}|${identity}|${observed}|${params}`,
+      sourceId: providerSourceId ? String(providerSourceId) : null,
+    };
+  }
+
+  dedupeKeyFor(normalized, raw) {
+    return this._dedupeInfo(normalized, raw).key;
+  }
+
+  _rememberDedupeKey(key) {
+    if (!key || this._seenDedupeKeys.has(key)) return;
+    this._seenDedupeKeys.add(key);
+    while (this._seenDedupeKeys.size > MAX_SEEN_DEDUPE_KEYS) {
+      this._seenDedupeKeys.delete(this._seenDedupeKeys.values().next().value);
+    }
+  }
+
+  async _seenInDb(normalized, providerSourceId) {
+    // Fail-open: a dedupe probe failure must not lose a genuine observation.
+    if (!this._dedupePool || !providerSourceId) return false;
+    try {
+      const observed = normalized.observed_at || null;
+      const { rows } = observed
+        ? await this._dedupePool.query(
+          'SELECT 1 FROM external_readings WHERE source_type = $1 AND source_id = $2 AND observed_at = $3 LIMIT 1',
+          [normalized.source_type, providerSourceId, observed])
+        : await this._dedupePool.query(
+          'SELECT 1 FROM external_readings WHERE source_type = $1 AND source_id = $2 LIMIT 1',
+          [normalized.source_type, providerSourceId]);
+      return Array.isArray(rows) && rows.length > 0;
+    } catch (err) {
+      logger.warn(`[Ingestion] ${normalized.source_type} dedupe DB probe failed (failing open)`, { error: err && err.message });
+      return false;
+    }
+  }
+
   async fetchFromSource(source, lat, lng) {
+    const { normalized } = await this._fetchFromSourceDetailed(source, lat, lng, { trigger: 'single' });
+    return normalized;
+  }
+
+  /**
+   * Detailed fetch: same return contract as fetchFromSource plus a
+   * per-provider run summary (retrieved/accepted/rejected/duplicates/
+   * failures). Every adapter row is processed under its own isolation so
+   * one bad row/provider cannot abort siblings; array results are no longer
+   * truncated to element [0] (retrieved counts them all).
+   */
+  async _fetchFromSourceDetailed(source, lat, lng, { trigger = 'single', recordRun = true } = {}) {
     const start = Date.now();
-    const markUnavailable = (err) => {
-      // Honest failure path (F-05/F-08): a provider that yields nothing is
-      // recorded as unavailable. NOTHING is synthesized, persisted,
-      // republished, or trust-scored on its behalf.
-      const kind = this._classifyFailure(source.id, err);
+    const summary = {
+      provider: source.id,
+      configured: this._isConfigured(source.id),
+      retrieved: 0, accepted: 0, rejected: 0, duplicates: 0, failures: 0,
+      failure_kinds: {}, reasons: [], duration_ms: 0,
+      checkpoint: { last_observed_at: null },
+    };
+    const noteFailure = (kind, reason) => {
+      summary.failures += 1;
+      summary.failure_kinds[kind] = (summary.failure_kinds[kind] || 0) + 1;
+      if (summary.reasons.length < 5) summary.reasons.push(String(reason).slice(0, 200));
+    };
+    const noteRejected = (reason) => {
+      summary.rejected += 1;
+      if (summary.reasons.length < 5) summary.reasons.push(String(reason).slice(0, 200));
+    };
+    const markUnavailable = (kind, message) => {
+      // Honest failure path (F-05/F-08): NOTHING is synthesized, persisted,
+      // republished, or trust-scored on behalf of a failed provider.
       source.status = 'unavailable';
       source.last_error_kind = kind;
-      source.last_error = (err && err.message) || 'adapter returned no data';
+      source.last_error = message;
       source.last_fetch = new Date().toISOString();
       source.consecutive_failures = (source.consecutive_failures || 0) + 1;
-      logger.warn(`[Ingestion] ${source.id} unavailable`, { kind, error: source.last_error });
+      logger.warn(`[Ingestion] ${source.id} unavailable`, { kind, error: message });
     };
+    const finish = (normalized) => {
+      summary.duration_ms = Date.now() - start;
+      source.last_outcome = {
+        retrieved: summary.retrieved, accepted: summary.accepted,
+        rejected: summary.rejected, duplicates: summary.duplicates, failures: summary.failures,
+      };
+      if (recordRun) {
+        this._recordRun({ trigger, startedAtMs: start, window: { latitude: lat, longitude: lng }, providers: [summary] });
+      }
+      return { normalized, summary };
+    };
+
     // Missing credentials are not an outage: a source that declares it must
     // be skipped (OpenAQ) is never called, so no adapter simulation is even
     // generated, and the reason is reported as missing_config.
     if (source.skipWhenUnconfigured && !this._isConfigured(source.id)) {
-      markUnavailable(new Error(`${source.id}: provider not configured (missing credentials)`));
-      return null;
+      const msg = `${source.id}: provider not configured (missing credentials)`;
+      noteFailure('missing_config', msg);
+      markUnavailable('missing_config', msg);
+      return finish(null);
     }
+
+    let data;
     try {
-      let data = await this._fetchAdapter(source.id, lat, lng);
-      if (Array.isArray(data)) {
-        data = data[0] || null;
+      data = await this._withTimeout(this._fetchAdapter(source.id, lat, lng), source.id);
+    } catch (err) {
+      const kind = this._classifyFailure(source.id, err);
+      noteFailure(kind, (err && err.message) || 'adapter fetch failed');
+      markUnavailable(kind, (err && err.message) || 'adapter fetch failed');
+      return finish(null);
+    }
+
+    const rows = Array.isArray(data) ? data : [data];
+    summary.retrieved = rows.length;
+    let firstAccepted = null;
+    let firstDuplicate = null;
+    let firstFailure = null; // { kind, message } for source-health reflection
+
+    for (const raw of rows) {
+      try {
+        if (!raw || raw.simulated === true) {
+          // Synthesized rows are NEVER persisted/republished (F-05/F-08).
+          const reason = raw && raw.simulation_reason
+            ? `adapter fell back to synthetic data: ${raw.simulation_reason}`
+            : (raw ? 'adapter returned synthetic data' : 'adapter returned no data');
+          const kind = this._classifyFailure(source.id, new Error(reason));
+          noteRejected(reason);
+          if (!firstFailure) firstFailure = { kind, message: reason };
+          continue;
+        }
+        const normalized = this.normalizeReading(source.id, { ...raw, latitude: raw.latitude ?? lat, longitude: raw.longitude ?? lng }, lat, lng);
+        normalized.provenance = SOURCE_PROVENANCE[source.id] || 'external_observation';
+        // All-fill rows (e.g. POWER -999) are not evidence.
+        if (Object.keys(normalized.parameters).length === 0) {
+          noteRejected('adapter returned no usable measurements');
+          if (!firstFailure) firstFailure = { kind: 'no_usable_data', message: 'adapter returned no usable measurements' };
+          continue;
+        }
+        const observedAt = normalized.observed_at || normalized.timestamp || null;
+        if (observedAt && (!summary.checkpoint.last_observed_at || Date.parse(observedAt) > Date.parse(summary.checkpoint.last_observed_at))) {
+          summary.checkpoint.last_observed_at = observedAt;
+        }
+        // Idempotency guard BEFORE insert (in-memory + optional DB probe).
+        const info = this._dedupeInfo(normalized, raw);
+        const isDuplicate = (info.key && this._seenDedupeKeys.has(info.key))
+          || (info.key && await this._seenInDb(normalized, info.sourceId));
+        if (isDuplicate) {
+          summary.duplicates += 1;
+          this._rememberDedupeKey(info.key);
+          if (!firstDuplicate) { normalized.duplicate = true; firstDuplicate = normalized; }
+          continue;
+        }
+        const saved = await this._persist(normalized, raw);
+        if (!saved) {
+          noteRejected('persist_failed: saveExternalReading did not store the row');
+          if (!firstFailure) firstFailure = { kind: 'persist_failed', message: 'saveExternalReading did not store the row' };
+          continue;
+        }
+        // Only a stored row is remembered: a later re-run after a persist
+        // failure must be able to retry honestly.
+        this._rememberDedupeKey(info.key);
+        summary.accepted += 1;
+        if (!firstAccepted) firstAccepted = normalized;
+        this.normalizedReadings.push(normalized);
+        if (this.normalizedReadings.length > this.MAX_READINGS) {
+          this.normalizedReadings.splice(0, this.normalizedReadings.length - this.MAX_READINGS);
+        }
+        // Trust scoring is advisory: its failure must not flip an already
+        // persisted observation to "unavailable".
+        try {
+          await trustEngine.computeConfidenceWithAI(source.id, normalized, this.normalizedReadings.slice(-5));
+        } catch (err) {
+          logger.warn(`[Ingestion] ${source.id} trust scoring failed (reading already persisted)`, { error: err && err.message });
+        }
+      } catch (err) {
+        // Per-row isolation: one malformed row never aborts its siblings.
+        const kind = this._classifyFailure(source.id, err);
+        noteRejected((err && err.message) || 'row processing failed');
+        if (!firstFailure) firstFailure = { kind, message: (err && err.message) || 'row processing failed' };
+        logger.warn(`[Ingestion] ${source.id} row rejected`, { kind, error: err && err.message });
       }
-      if (!data || data.simulated === true) {
-        // Adapters flag their own synthetic output. Synthesized rows are
-        // NEVER persisted or republished as observations (F-05/F-08).
-        markUnavailable(new Error(data ? 'adapter returned synthetic data' : 'adapter returned no data'));
-        return null;
-      }
-      const normalized = this.normalizeReading(source.id, { ...data, latitude: data.latitude ?? lat, longitude: data.longitude ?? lng }, lat, lng);
-      normalized.provenance = SOURCE_PROVENANCE[source.id] || 'external_observation';
-      // A row whose parameters were all provider fills (e.g. POWER -999) is
-      // not evidence: refuse to persist/republish an empty observation.
-      if (Object.keys(normalized.parameters).length === 0) {
-        markUnavailable(new Error('adapter returned no usable measurements'));
-        return null;
-      }
+    }
+
+    if (summary.accepted > 0 || summary.duplicates > 0) {
       source.last_fetch = new Date().toISOString();
       source.last_success = source.last_fetch;
       source.status = 'ok';
       source.last_error = null;
       source.last_error_kind = null;
       source.consecutive_failures = 0;
-      db.setSourceLastFetch(source.name);
-      this.normalizedReadings.push(normalized);
-      if (this.normalizedReadings.length > this.MAX_READINGS) {
-        this.normalizedReadings.splice(0, this.normalizedReadings.length - this.MAX_READINGS);
+      try {
+        const p = db.setSourceLastFetch(source.name);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch { /* health reflection is best-effort */ }
+      logger.info(`[Ingestion] ${source.id} fetched in ${Date.now() - start}ms`, {
+        retrieved: summary.retrieved, accepted: summary.accepted,
+        rejected: summary.rejected, duplicates: summary.duplicates, failures: summary.failures,
+      });
+    } else {
+      markUnavailable(
+        firstFailure ? firstFailure.kind : 'service_unavailable',
+        firstFailure ? firstFailure.message : 'adapter returned no data');
+      if (summary.rejected > 0 && summary.failures === 0) {
+        // Rejected-only outcomes still surface their reason/kind in the run.
+        summary.failure_kinds[firstFailure ? firstFailure.kind : 'no_usable_data'] = summary.rejected;
       }
-      this._persist(normalized, data);
-      // Trust scoring for the source type (AI-learned confidence w/ heuristic fallback)
-      await trustEngine.computeConfidenceWithAI(source.id, normalized, this.normalizedReadings.slice(-5));
-      logger.info(`[Ingestion] ${source.id} fetched in ${Date.now() - start}ms`);
-      return normalized;
-    } catch (err) {
-      markUnavailable(err);
-      return null;
     }
+    return finish(firstAccepted || firstDuplicate || null);
   }
 
-  _persist(normalized, rawData) {
-    db.saveExternalReading(normalizer.toDBRow(normalized));
+  _recordRun({ trigger, startedAtMs, window, providers }) {
+    const totals = { providers: providers.length, retrieved: 0, accepted: 0, rejected: 0, duplicates: 0, failures: 0 };
+    for (const p of providers) {
+      totals.retrieved += p.retrieved || 0;
+      totals.accepted += p.accepted || 0;
+      totals.rejected += p.rejected || 0;
+      totals.duplicates += p.duplicates || 0;
+      totals.failures += p.failures || 0;
+    }
+    const status = totals.failures === 0 && totals.rejected === 0 ? 'ok'
+      : (totals.accepted > 0 || totals.duplicates > 0 ? 'partial' : 'failed');
+    const run = runLedger.record({
+      run_id: runLedger.newRunId(),
+      trigger,
+      started_at: new Date(startedAtMs).toISOString(),
+      finished_at: new Date().toISOString(),
+      duration_ms: Date.now() - startedAtMs,
+      window,
+      providers,
+      totals,
+      status,
+    });
+    this.lastRunAt = run ? run.finished_at : new Date().toISOString();
+    return run;
+  }
+
+  /**
+   * Persist one normalized row. Each side effect is isolated: virtual-sensor
+   * linking and MQTT publish failures never un-store the reading.
+   * Returns true when saveExternalReading stored the row (a null model
+   * result means the DB layer failed and swallowed the error; `undefined`
+   * is preserved as legacy fire-and-forget success).
+   */
+  async _persist(normalized, rawData) {
+    let saved = true;
+    try {
+      const result = await db.saveExternalReading(normalizer.toDBRow(normalized));
+      if (result === null) saved = false;
+    } catch (err) {
+      saved = false;
+      logger.warn(`[Ingestion] ${normalized.source_type} persist failed`, { error: err && err.message });
+    }
+    if (!saved) return false;
     if (normalized.latitude !== null && normalized.longitude !== null) {
-      db.createVirtualSensor({
-        sourceType: normalized.source_type,
-        latitude: normalized.latitude,
-        longitude: normalized.longitude,
-        gridCell: `${Math.round(normalized.latitude * 100)}_${Math.round(normalized.longitude * 100)}`,
-        parameters: Object.keys(normalized.parameters),
-        sourceId: normalized.source_id,
-      });
+      try {
+        const p = db.createVirtualSensor({
+          sourceType: normalized.source_type,
+          latitude: normalized.latitude,
+          longitude: normalized.longitude,
+          gridCell: `${Math.round(normalized.latitude * 100)}_${Math.round(normalized.longitude * 100)}`,
+          parameters: Object.keys(normalized.parameters),
+          sourceId: normalized.source_id,
+        });
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch { /* best-effort */ }
     }
     if (this.mqttClient) {
-      const topic = `pern/global/${normalized.source_type}/data`;
-      this.mqttClient.publish(topic, JSON.stringify(normalized), { qos: 0 });
+      try {
+        const topic = mqttTopics.globalData(normalized.source_type);
+        this.mqttClient.publish(topic, JSON.stringify(normalized), { qos: 0 });
+      } catch (err) {
+        logger.warn(`[Ingestion] ${normalized.source_type} MQTT publish failed`, { error: err && err.message });
+      }
     }
+    return true;
   }
 
   // NOTE: the former _simulateSourceData() generator was removed (F-05/F-08).
@@ -268,8 +536,8 @@ class GlobalIngestionEngine {
       timestamp: data.timestamp || new Date().toISOString(),
       observed_at: data.observed_at || null,
       time_precision: data.time_precision || 'unknown',
-      station_id: data.station_id || null,
-      station_name: data.station_name || null,
+       station_id: data.station_id ?? null,
+       station_name: data.station_name ?? null,
       is_simulated: data.simulated === true,
       parameters: data,
       raw_response: data,
@@ -278,16 +546,70 @@ class GlobalIngestionEngine {
   }
 
   async runGlobalScan(lat, lng) {
+    const startedAtMs = Date.now();
     const results = [];
     const unavailable = [];
+    const providerSummaries = [];
+    // W6 failure isolation: sources run sequentially (unchanged cadence),
+    // but registration, fetch, and per-row processing are each isolated —
+    // one provider throwing can never abort the remaining providers.
     for (const sourceDef of SOURCES) {
-      const source = this.registerSource(sourceDef);
-      const data = await this.fetchFromSource(source, lat, lng);
-      if (data) results.push(data);
-      else unavailable.push({ id: source.id, kind: source.last_error_kind || 'unavailable' });
+      let source;
+      try {
+        source = this.registerSource(sourceDef);
+      } catch (err) {
+        const summary = {
+          provider: sourceDef.id, configured: this._isConfigured(sourceDef.id),
+          retrieved: 0, accepted: 0, rejected: 0, duplicates: 0, failures: 1,
+          failure_kinds: { internal: 1 }, reasons: [String(err && err.message).slice(0, 200)],
+          duration_ms: 0, checkpoint: { last_observed_at: null },
+        };
+        providerSummaries.push(summary);
+        unavailable.push({ id: sourceDef.id, kind: 'internal' });
+        logger.warn(`[Ingestion] ${sourceDef.id} registration failed`, { error: err && err.message });
+        continue;
+      }
+      let detailed;
+      try {
+        detailed = await this._fetchFromSourceDetailed(source, lat, lng, { trigger: 'scan', recordRun: false });
+      } catch (err) {
+        // _fetchFromSourceDetailed is designed not to throw; this is a belt-
+        // and-braces guard so a defect in one provider still cannot abort.
+        const kind = this._classifyFailure(source.id, err);
+        providerSummaries.push({
+          provider: source.id, configured: this._isConfigured(source.id),
+          retrieved: 0, accepted: 0, rejected: 0, duplicates: 0, failures: 1,
+          failure_kinds: { [kind]: 1 }, reasons: [String(err && err.message).slice(0, 200)],
+          duration_ms: 0, checkpoint: { last_observed_at: null },
+        });
+        unavailable.push({ id: source.id, kind });
+        continue;
+      }
+      providerSummaries.push(detailed.summary);
+      if (detailed.summary.accepted > 0 && detailed.normalized) {
+        results.push(detailed.normalized);
+      } else if (detailed.summary.accepted === 0 && detailed.summary.duplicates === 0) {
+        unavailable.push({ id: source.id, kind: source.last_error_kind || 'unavailable' });
+      }
+      // Duplicate-only providers are neither readings nor unavailable: they
+      // responded honestly with already-stored evidence (counted in `run`).
     }
-    this.lastRunAt = new Date().toISOString();
-    return { sources_queried: SOURCES.length, sources_responded: results.length, readings: results, unavailable_sources: unavailable, timestamp: this.lastRunAt };
+    const run = this._recordRun({
+      trigger: 'scan', startedAtMs,
+      window: { latitude: lat, longitude: lng },
+      providers: providerSummaries,
+    });
+    return {
+      sources_queried: SOURCES.length,
+      sources_responded: results.length,
+      readings: results,
+      unavailable_sources: unavailable,
+      timestamp: this.lastRunAt,
+      // W6 structured per-run summary (counts incl. duplicates/failures with
+      // reasons; credentials as boolean only). `run` is the ledger record.
+      run,
+      counts: run ? run.totals : null,
+    };
   }
 
   getStoredReadings(sourceType, limit) {
@@ -332,6 +654,11 @@ class GlobalIngestionEngine {
       sources,
       last_run: this.lastRunAt,
       scheduler_running: this.jobs.size > 0,
+      // W6 (additive): latest structured run summary + in-memory checkpoints
+      // (no ingestion_runs table exists yet — see ingestion-runs.js).
+      last_run_summary: runLedger.latest(),
+      recent_runs: runLedger.list({ limit: 5 }),
+      checkpoints: runLedger.allCheckpoints(),
     };
   }
 
@@ -385,7 +712,11 @@ class GlobalIngestionEngine {
       this._scheduleJob(sourceDef.id, this._cronExpression(minutes), () => {
         const source = this.registry.get(sourceDef.id);
         if (source && source.active) {
-          this.fetchFromSource(source, resolvedLat, resolvedLng).catch(() => {});
+          // W6: scheduler fetches are ledger runs too (trigger 'scheduler'),
+          // so source-health/checkpoint reflection covers cron as well as
+          // manual scans. Failures are already isolated per provider/row.
+          this._fetchFromSourceDetailed(source, resolvedLat, resolvedLng, { trigger: 'scheduler' })
+            .catch((err) => logger.warn(`[Ingestion] ${sourceDef.id} scheduled fetch failed`, { error: err && err.message }));
         }
       });
     }

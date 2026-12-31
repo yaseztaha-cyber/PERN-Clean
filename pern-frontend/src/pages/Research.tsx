@@ -5,7 +5,8 @@ import { Activity, BarChart3, TrendingUp, ArrowRightLeft, Download, Sigma, Clock
 import { apiClient } from '../lib/api-client';
 import { SENSOR_TYPES, type SensorType } from '../lib/constants';
 import { useI18n } from '../lib/i18n';
-import { PageHeader, Card, Pill, SectionTitle, EmptyState, LoadingState, Btn } from '../components/ui';
+import { Card, Pill, SectionTitle, EmptyState, LoadingState, Btn } from '../components/ui';
+import { PageBar } from '../components/page-kit';
 
 const SENSOR_KEYS: SensorType[] = ['pm25', 'co2', 'tmp', 'hum', 'ph', 'tds', 'dO', 'nh3', 'voc', 'mq', 'wT', 'tb', 'sm'];
 
@@ -304,7 +305,7 @@ export default function ResearchPage() {
   if (loading) {
     return (
       <div className="max-w-[1300px] mx-auto">
-        <PageHeader title={t('research.loadingTitle', 'Sensor Correlation Analysis')} subtitle={t('research.loadingSubtitle', 'Loading real data from database...')} />
+        <PageBar eyebrow="Intelligence" title={t('research.loadingTitle', 'Sensor Correlation Analysis')} context={<span>{t('research.loadingSubtitle', 'Loading real data from database...')}</span>} />
         <Card hover={false}>
           <LoadingState label={t('research.loadingLabel', 'Loading sensor data…')} />
         </Card>
@@ -314,15 +315,18 @@ export default function ResearchPage() {
 
   return (
     <div className="max-w-[1300px] mx-auto">
-      <PageHeader
+      <PageBar
+        eyebrow="Intelligence"
         title={t('research.title', 'Sensor Correlation Analysis')}
-        subtitle={t('research.subtitle', 'Pearson coefficients · Regression · Lag analysis · Statistical significance')}
-        right={<div className="flex items-center gap-2">
-          {readings.length === 0 ? <Pill tone="amber">{t('research.noData', 'No data')}</Pill> : <Pill tone="emerald">{readings.length} {t('research.readings', 'readings')}</Pill>}
-          <Btn variant="ghost" size="sm" onClick={() => apiClient.downloadCSV(apiClient.exportReadingsCSV(), 'readings.csv').catch(() => {})}>
-            <Download size={12} /> {t('research.export', 'Export')}
-          </Btn>
-        </div>}
+        context={<span>{t('research.subtitle', 'Pearson coefficients · Regression · Lag analysis · Statistical significance')}</span>}
+        actions={
+          <>
+            {readings.length === 0 ? <Pill tone="amber">{t('research.noData', 'No data')}</Pill> : <Pill tone="emerald">{readings.length} {t('research.readings', 'readings')}</Pill>}
+            <Btn variant="ghost" size="sm" onClick={() => apiClient.downloadCSV(apiClient.exportReadingsCSV(), 'readings.csv').catch(() => {})}>
+              <Download size={12} /> {t('research.export', 'Export')}
+            </Btn>
+          </>
+        }
       />
 
       {!hasData ? (

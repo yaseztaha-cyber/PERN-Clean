@@ -26,9 +26,9 @@ const getFaqData = (t: T): FAQItem[] => [
   { id: 1, category: t('support.category.gettingStarted', 'Getting Started'), question: t('support.faq.1.question', 'How do I connect my first IoT device?'), answer: t('support.faq.1.answer', 'Navigate to Device Connection, select your protocol (MQTT recommended), and configure the broker URL. Your ESP32 or NodeMCU device should publish to pern/sensors/{device_id}/data with JSON payloads containing your sensor readings.') },
   { id: 2, category: t('support.category.gettingStarted', 'Getting Started'), question: t('support.faq.2.question', 'What sensors does the platform support?'), answer: t('support.faq.2.answer', 'We support 13 physical sensors: PM2.5, PM10, CO, CO2, NO2, SO2, O3, pH, Temperature, Humidity, TDS, Turbidity, and Dissolved Oxygen. These feed into 9+ virtual sensor computations.') },
   { id: 3, category: t('support.category.gettingStarted', 'Getting Started'), question: t('support.faq.3.question', 'How is the EHI score calculated?'), answer: t('support.faq.3.answer', 'The Environmental Health Index is a weighted composite score on a 0-100 scale built from up to 5 sub-indices: Air Quality, Water Quality, Human Comfort, Ecosystem Stress, and Atmospheric Load. Each sub-index is only included when its inputs are present; the weights are renormalized over the available inputs. The exact formula and reference-based thresholds are defined in our research documentation.') },
-  { id: 4, category: t('support.category.devices', 'Devices'), question: t('support.faq.4.question', 'How many devices can I connect simultaneously?'), answer: t('support.faq.4.answer', 'Free tier supports 3 devices, Pro supports 25, and Enterprise offers unlimited. Each device can publish readings at intervals as low as 5 seconds via MQTT.') },
+  { id: 4, category: t('support.category.devices', 'Devices'), question: t('support.faq.4.question', 'How many devices can I connect simultaneously?'), answer: t('support.faq.4.answerHonest', 'This deployment enforces no per-plan device limit — capacity depends on the server and broker resources of the deployment. Each device can publish readings at intervals as low as 5 seconds via MQTT.') },
   { id: 5, category: t('support.category.devices', 'Devices'), question: t('support.faq.5.question', 'My device keeps disconnecting. What should I do?'), answer: t('support.faq.5.answer', 'Check the Device Health Dashboard for battery and connectivity scores. Ensure your MQTT broker is running (mosquitto), verify WiFi signal strength at the device location, and check that keepalive intervals are properly configured (recommended: 60s).') },
-  { id: 6, category: t('support.category.devices', 'Devices'), question: t('support.faq.6.question', 'Can I update device firmware remotely?'), answer: t('support.faq.6.answer', 'Yes! Go to Firmware Management to view current firmware versions across devices. OTA (Over-The-Air) simulation is available for testing, with full OTA rollout planned for Enterprise tier.') },
+  { id: 6, category: t('support.category.devices', 'Devices'), question: t('support.faq.6.question', 'Can I update device firmware remotely?'), answer: t('support.faq.6.answerHonest', 'Not end-to-end in this build. The Firmware page tracks recorded device versions and release records; pushing an update to a physical device is not implemented here, so update devices through their normal vendor tooling.') },
   { id: 7, category: t('support.category.alertsAutomation', 'Alerts & Automation'), question: t('support.faq.7.question', 'How do I set up automated alerts?'), answer: t('support.faq.7.answer', 'Go to Automation Engine and create rules with conditions (e.g., IF pm25 > 45 THEN activate fan). Rules execute every 8 seconds, support cooldown periods, and send real push notifications via ntfy.sh.') },
   { id: 8, category: t('support.category.alertsAutomation', 'Alerts & Automation'), question: t('support.faq.8.question', 'What notification channels are supported?'), answer: t('support.faq.8.answer', 'Currently ntfy.sh push notifications (cross-platform, free), email alerts (Enterprise), and in-app notifications. Slack and Microsoft Teams webhooks are on the roadmap.') },
   { id: 9, category: t('support.category.dataAnalytics', 'Data & Analytics'), question: t('support.faq.9.question', 'How do I export my data?'), answer: t('support.faq.9.answer', 'Use the Sensors page export buttons for CSV and Excel formats. Reports page generates PDF reports for 6 different analysis types. Historical data can be exported from the History page.') },
@@ -76,11 +76,10 @@ export default function Support() {
     setSubmitting(true);
     try {
       await apiClient.post('/support/ticket', contactForm);
-      showToast(t('support.toast.submitted', 'Ticket submitted successfully! We\'ll respond within 4 hours.'), 'success');
+      showToast(t('support.toast.submittedHonest', 'Ticket submitted.'), 'success');
       setContactForm({ name: '', email: '', subject: '', message: '', priority: 'medium' });
     } catch {
-      showToast(t('support.toast.submittedDemo', 'Ticket submitted! (Demo mode — backend will process when available)'), 'success');
-      setContactForm({ name: '', email: '', subject: '', message: '', priority: 'medium' });
+      showToast(t('support.toast.submitFailedHonest', 'Ticket could not be submitted — nothing was sent. Please try again.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -114,9 +113,9 @@ export default function Support() {
       {/* SLA Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 grid-entrance">
         {[
-          { label: t('support.sla.uptime', 'Uptime SLA'), value: '99.9%', detail: t('support.sla.uptimeDetail', 'Guaranteed availability') },
-          { label: t('support.sla.responseTime', 'Response Time'), value: '< 4h', detail: t('support.sla.enterpriseTier', 'Enterprise tier') },
-          { label: t('support.sla.resolutionTime', 'Resolution Time'), value: '< 24h', detail: t('support.sla.criticalIssues', 'Critical issues') },
+          { label: t('support.sla.uptime', 'Uptime SLA'), value: '—', detail: t('support.sla.notMeasured', 'Not measured in this deployment — no SLA is offered or tracked here') },
+          { label: t('support.sla.responseTime', 'Response Time'), value: '—', detail: t('support.sla.notMeasured', 'Not measured in this deployment — no SLA is offered or tracked here') },
+          { label: t('support.sla.resolutionTime', 'Resolution Time'), value: '—', detail: t('support.sla.notMeasured', 'Not measured in this deployment — no SLA is offered or tracked here') },
           { label: t('support.sla.currentEhi', 'Current EHI'), value: String(data.ehi), detail: t('support.sla.liveReading', 'Live reading') },
         ].map((metric, i) => (
           <Card key={i} hover={false} className="text-center">
@@ -135,16 +134,16 @@ export default function Support() {
             <div className="p-3 bg-white/5 rounded-2xl">
               <div className="font-medium text-[var(--text-primary)]">{t('support.channel.email', 'Email Support')}</div>
               <div className="text-[var(--emerald)] mt-1">yaseen.1925048@stemgharbiya.moe.edu.eg</div>
-              <div className="text-xs text-[var(--text-tertiary)] mt-1">{t('support.channel.emailDetail', 'Response within 4 hours (Enterprise)')}</div>
+              <div className="text-xs text-[var(--text-tertiary)] mt-1">{t('support.channel.emailDetailHonest', 'Deployment contact address — no response-time commitment is made here')}</div>
             </div>
             <div className="p-3 bg-white/5 rounded-2xl">
               <div className="font-medium text-[var(--text-primary)]">{t('support.channel.phone', 'Priority Phone')}</div>
               <div className="text-[var(--emerald)] mt-1">+20 109 233 2523</div>
-              <div className="text-xs text-[var(--text-tertiary)] mt-1">{t('support.channel.phoneDetail', '24/7 for Enterprise customers')}</div>
+              <div className="text-xs text-[var(--text-tertiary)] mt-1">{t('support.channel.phoneDetailHonest', 'Deployment contact number — staffed hours are not published here')}</div>
             </div>
             <div className="p-3 bg-white/5 rounded-2xl">
               <div className="font-medium text-[var(--text-primary)]">{t('support.channel.slack', 'Dedicated Slack Channel')}</div>
-              <div className="text-[var(--emerald)] mt-1">{t('support.channel.slackDetail', 'Available on Enterprise plan')}</div>
+              <div className="text-[var(--emerald)] mt-1">{t('support.channel.slackDetailHonest', 'Not configured in this deployment — use the ticket form below')}</div>
             </div>
             <div className="p-3 bg-white/5 rounded-2xl">
               <div className="font-medium text-[var(--text-primary)]">{t('support.channel.github', 'GitHub Issues')}</div>
@@ -159,10 +158,10 @@ export default function Support() {
           <SectionTitle>{t('support.compliance', 'Compliance & Certifications')}</SectionTitle>
           <div className="space-y-3 text-sm">
             {[
-              { name: t('support.cert.gdpr', 'GDPR Compliant'), status: t('support.certStatus.verified', 'Verified'), pass: true },
-              { name: t('support.cert.iso', 'ISO 27001'), status: t('support.certStatus.inProgress', 'In Progress'), pass: false },
+              { name: t('support.cert.gdpr', 'GDPR'), status: t('support.certStatus.notVerifiedHonest', 'Not verified'), pass: false },
+              { name: t('support.cert.iso', 'ISO 27001'), status: t('support.certStatus.notVerifiedHonest', 'Not verified'), pass: false },
               { name: t('support.cert.soc2', 'SOC 2 Type II'), status: t('support.certStatus.planned', 'Planned 2027'), pass: false },
-              { name: t('support.cert.dataResidency', 'Data Residency (Egypt)'), status: t('support.certStatus.verified', 'Verified'), pass: true },
+              { name: t('support.cert.dataResidency', 'Data Residency (Egypt)'), status: t('support.certStatus.notVerifiedHonest', 'Not verified'), pass: false },
               { name: t('support.cert.who', 'WHO Guidelines'), status: t('support.certStatus.implemented', 'Implemented'), pass: true },
               { name: t('support.cert.epa', 'EPA Standards'), status: t('support.certStatus.implemented', 'Implemented'), pass: true },
             ].map((cert, i) => (
@@ -172,6 +171,7 @@ export default function Support() {
               </div>
             ))}
           </div>
+          <p className="mt-3 text-xs text-[var(--text-tertiary)]">{t('support.certNoteHonest', 'WHO/EPA rows mean those reference thresholds are applied in the app. GDPR, ISO 27001, SOC 2 and data-residency certification have not been independently verified for this deployment.')}</p>
         </Card>
 
         {/* Live Tickets */}
@@ -317,9 +317,10 @@ export default function Support() {
         </div>
       </Card>
 
-      {/* Support Tiers */}
+      {/* Support Tiers — illustrative only: no billing or plan limits exist in this deployment */}
       <div>
-        <SectionTitle className="mb-6">{t('support.plans', 'Support Plans')}</SectionTitle>
+        <SectionTitle className="mb-2">{t('support.plans', 'Support Plans')}</SectionTitle>
+        <p className="mb-6 text-sm text-[var(--text-tertiary)]">{t('support.plansNoteHonest', 'Illustrative only — plans are not purchasable and no plan limits are enforced in this deployment. Use the ticket form above to contact the operators.')}</p>
         <div className="grid md:grid-cols-3 gap-6 grid-entrance">
           {supportTiers.map((tier, i) => (
             <Card key={i} hover={false} className={`border ${tier.popular ? 'border-[var(--emerald)]/50' : 'border-[var(--border)]'}`}>
@@ -340,6 +341,8 @@ export default function Support() {
                 <Btn
                   variant={tier.popular ? 'primary' : 'ghost'}
                   className="w-full"
+                  disabled
+                  title={t('support.plansNoteHonest', 'Illustrative only — plans are not purchasable and no plan limits are enforced in this deployment')}
                 >
                   {i === 2 ? t('support.button.contactSales', 'Contact Sales') : tier.popular ? t('support.button.startTrial', 'Start Free Trial') : t('support.button.currentPlan', 'Current Plan')}
                 </Btn>

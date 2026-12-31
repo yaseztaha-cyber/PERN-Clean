@@ -42,3 +42,9 @@ pern-ai/models/*.joblib
 # OS
 .DS_Store
 Thumbs.db
+.playwright-artifacts/
+
+# One-off scratch artefacts (not source)
+.playwright-cli/
+pern-backend/__w7_probe.cjs
+pern-platform-redesign-prototype (2).zip

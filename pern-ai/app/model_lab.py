@@ -30,7 +30,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Iterable, Optional
 
 import numpy as np
@@ -651,3 +654,710 @@ def audit_db(database_url: str, connect_timeout: int = 5) -> dict:
         return audit
     finally:
         conn.close()
+
+
+# ---------------------------------------------------- model lab registry
+#
+# File-backed Model Laboratory state (datasets / runs / models / retraining
+# history).  Every entry is produced by a real job in this module -- there is
+# no simulated progress: a run record only exists after
+# ``run_temporal_experiment`` actually executed, and a model card only after
+# the experiment wrote its metrics.
+#
+# Layout (under ``pern-ai/models/model_lab`` by default):
+#   datasets.json          registered dataset manifests (path + sha256 + stats)
+#   runs.json              completed/infeasible experiment runs with metrics
+#   models.json            ModelMetadata entries (docs/intelligence/CONTRACTS.md)
+#   retrain_history.json   retrain decisions per model
+#   cards/<model>.md       model cards
+#   artifacts/<run>.joblib fitted artifacts of a run's selected model
+#   public_registry.json   sanitized snapshot for read-only public serving
+
+REGISTRY_SCHEMA_VERSION = 1
+REGISTRY_KINDS = ("datasets", "runs", "models", "retrain_history")
+MODEL_STATUSES = ("experimental", "validated", "production", "rejected")
+VALIDATION_PROTOCOLS = ("temporal", "spatial", "locked_holdout")
+METRIC_KEYS = ("mae", "rmse", "bias", "mase", "r2")
+DATASET_REQUIRED = ("dataset_id", "path", "sha256", "rows", "target", "source",
+                    "provenance")
+# A model may only claim validation with a locked split large enough that the
+# metrics are not dominated by a handful of rows.
+MIN_VALIDATION_ROWS = 30
+
+
+def model_lab_root(root=None) -> Path:
+    """Registry root: explicit argument or ``pern-ai/models/model_lab``."""
+    if root is not None:
+        return Path(root)
+    return Path(__file__).resolve().parents[1] / "models" / "model_lab"
+
+
+def pern_ai_root() -> Path:
+    """``pern-ai`` project root (registry paths are stored relative to it)."""
+    return Path(__file__).resolve().parents[1]
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _empty_registry(kind: str) -> dict:
+    return {"schema_version": REGISTRY_SCHEMA_VERSION, "kind": kind,
+            "updated_at": None, "entries": []}
+
+
+def _registry_path(kind: str, root=None) -> Path:
+    if kind not in REGISTRY_KINDS:
+        raise ValueError(f"unknown registry kind {kind!r}; expected one of {REGISTRY_KINDS}")
+    return model_lab_root(root) / f"{kind}.json"
+
+
+def load_registry(kind: str, root=None) -> dict:
+    """Load one registry document; a missing file is an empty registry."""
+    path = _registry_path(kind, root)
+    if not path.exists():
+        return _empty_registry(kind)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if doc.get("kind") != kind:
+        raise ValueError(f"{path} is not a {kind!r} registry (kind={doc.get('kind')!r})")
+    doc.setdefault("entries", [])
+    return doc
+
+
+def save_registry(kind: str, doc: dict, root=None) -> Path:
+    """Atomically persist one registry document (tmp file + os.replace)."""
+    path = _registry_path(kind, root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = dict(doc)
+    doc["schema_version"] = REGISTRY_SCHEMA_VERSION
+    doc["kind"] = kind
+    doc["updated_at"] = _now_iso()
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=2, default=_jsonable), encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def _upsert(entries: list, entry: dict, key: str) -> tuple[dict, bool]:
+    """Replace an entry with the same key, else append. Returns (entry, created)."""
+    for i, old in enumerate(entries):
+        if old.get(key) == entry.get(key):
+            entries[i] = entry
+            return entry, False
+    entries.append(entry)
+    return entry, True
+
+
+def _resolve_data_path(path: str) -> Path:
+    p = Path(path)
+    return p if p.is_absolute() else pern_ai_root() / p
+
+
+# ------------------------------------------------------------ datasets
+
+
+def validate_dataset_manifest(manifest: dict) -> list[str]:
+    errors = []
+    for field in DATASET_REQUIRED:
+        if manifest.get(field) in (None, "", []):
+            errors.append(f"missing required field {field!r}")
+    if manifest.get("rows") is not None:
+        try:
+            if int(manifest["rows"]) <= 0:
+                errors.append("rows must be positive")
+        except (TypeError, ValueError):
+            errors.append("rows must be an integer")
+    sha = manifest.get("sha256")
+    if sha is not None and (not isinstance(sha, str) or len(sha) != 64):
+        errors.append("sha256 must be a 64-char hex digest")
+    return errors
+
+
+def dataset_manifest(path, dataset_id: str, target: str, source: str,
+                     provenance: str, notes: str = "", units: Optional[dict] = None,
+                     value_cols: Optional[Iterable[str]] = None,
+                     ts_col: str = "ts") -> dict:
+    """Build a dataset manifest from a real CSV file (hash + stats included)."""
+    path = Path(path)
+    df = pd.read_csv(path)
+    if target not in df.columns:
+        raise ValueError(f"{path} has no target column {target!r}")
+    if path.is_absolute():
+        try:
+            stored_path = str(path.relative_to(pern_ai_root()))
+        except ValueError:
+            stored_path = str(path)
+    else:
+        stored_path = str(path)
+    manifest = {
+        "dataset_id": dataset_id,
+        "path": stored_path,
+        "sha256": file_sha256(path),
+        "rows": int(len(df)),
+        "target": target,
+        "source": source,
+        "provenance": provenance,
+        "units": units or {},
+        "columns": list(df.columns),
+        "stats": inspect_dataset(path, target_col=target, ts_col=ts_col,
+                                 value_cols=value_cols),
+        "notes": notes,
+        "created_at": _now_iso(),
+    }
+    return manifest
+
+
+def inspect_dataset(path, target_col: str = "target", ts_col: str = "ts",
+                    site_cols=SITE_KEYS, value_cols: Optional[Iterable[str]] = None,
+                    sentinel: float = -999.0) -> dict:
+    """Inspection summary for one CSV (counts, coverage, missingness, leakage)."""
+    df = pd.read_csv(path)
+    out: dict[str, Any] = {"rows": int(len(df)), "columns": list(df.columns)}
+    if target_col not in df.columns:
+        out["error"] = f"target column {target_col!r} absent"
+        return out
+    tgt = pd.to_numeric(df[target_col], errors="coerce")
+    out["target_missing"] = int(tgt.isna().sum())
+    out["target_missing_frac"] = round(float(tgt.isna().mean()), 4)
+    out["target_sentinel_count"] = int((tgt == sentinel).sum())
+    out["target_stats"] = {"min": float(tgt.min()), "max": float(tgt.max()),
+                           "mean": float(tgt.mean()), "std": float(tgt.std())}
+    if ts_col in df.columns and all(c in df.columns for c in site_cols):
+        ts = pd.to_datetime(df[ts_col])
+        out["ts_min"], out["ts_max"] = str(ts.min()), str(ts.max())
+        out["n_sites"] = int(df.groupby(list(site_cols)).ngroups)
+        out["duplicated_site_ts"] = int(df.duplicated(subset=[ts_col, *site_cols]).sum())
+        per_site = df.groupby(list(site_cols)).size()
+        out["rows_per_site"] = {"min": int(per_site.min()), "max": int(per_site.max())}
+        gaps, coverage = [], []
+        for _, g in df.sort_values(ts_col).groupby(list(site_cols), sort=False):
+            gts = pd.to_datetime(g[ts_col]).sort_values()
+            span_days = max((gts.max() - gts.min()).total_seconds() / 86400.0, 1.0)
+            coverage.append(len(gts.dt.normalize().unique()) / (span_days + 1.0))
+            gaps.extend((gts.diff().dt.total_seconds().dropna() / 86400.0).tolist())
+        out["median_gap_days"] = round(float(np.median(gaps)), 4) if gaps else None
+        out["max_gap_days"] = round(float(np.max(gaps)), 4) if gaps else None
+        out["mean_daily_coverage_frac"] = round(float(np.mean(coverage)), 4)
+        # Leakage check: is target simply the next row's same-site value?
+        for col in (value_cols or []):
+            if col not in df.columns:
+                continue
+            hits = tot = 0
+            for _, g in df.sort_values(ts_col).groupby(list(site_cols), sort=False):
+                nxt = pd.to_numeric(g[col], errors="coerce").shift(-1)
+                keep = nxt.notna() & tgt.loc[g.index].notna()
+                tot += int(keep.sum())
+                hits += int(np.isclose(tgt.loc[g.index][keep], nxt[keep], atol=1e-6).sum())
+            out[f"target_is_next_{col}_frac"] = round(hits / tot, 4) if tot else None
+    out["missing_frac"] = {c: round(float(df[c].isna().mean()), 4)
+                           for c in df.columns if df[c].isna().any()}
+    return out
+
+
+def register_dataset(manifest: dict, root=None) -> dict:
+    """Validate and register a dataset manifest. Idempotent per (id, sha256)."""
+    errors = validate_dataset_manifest(manifest)
+    if errors:
+        raise ValueError("invalid dataset manifest: " + "; ".join(errors))
+    doc = load_registry("datasets", root)
+    record_id = f"{manifest['dataset_id']}@{str(manifest['sha256'])[:12]}"
+    entry = dict(manifest)
+    entry["record_id"] = record_id
+    entry.setdefault("created_at", _now_iso())
+    entry, created = _upsert(doc["entries"], entry, "record_id")
+    if created:
+        save_registry("datasets", doc, root)
+    return {"registered": created, "duplicate": not created, "entry": entry}
+
+
+def list_datasets(root=None) -> list[dict]:
+    return load_registry("datasets", root)["entries"]
+
+
+def get_dataset(record_id: str, root=None) -> dict:
+    for entry in list_datasets(root):
+        if entry.get("record_id") == record_id or entry.get("dataset_id") == record_id:
+            return entry
+    raise KeyError(f"dataset {record_id!r} not registered")
+
+
+# ---------------------------------------------------------------- runs
+
+
+def _run_id(dataset_sha: str, target_col: str, horizon: int, config: dict,
+            candidates) -> str:
+    payload = json.dumps({"dataset": dataset_sha, "target": target_col,
+                          "horizon": int(horizon), "config": config,
+                          "candidates": list(candidates)},
+                         sort_keys=True, default=str)
+    return "run_" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def summarize_experiment(result: dict) -> dict:
+    """Compact metrics view of one ``run_temporal_experiment`` result."""
+    models = {}
+    for name, entry in result.get("models", {}).items():
+        models[name] = {
+            "kind": entry.get("kind"),
+            "calib": entry.get("calib"),
+            "test": entry.get("test"),
+            "test_interval": entry.get("test_interval"),
+        }
+    return {"split": result.get("split"), "models": models,
+            "selected_by_calib_rmse": result.get("selected_by_calib_rmse"),
+            "selected_refit_test": result.get("selected_refit_test"),
+            "note": result.get("note")}
+
+
+def register_run(run: dict, root=None) -> dict:
+    """Register a completed run record. Real results only (result required)."""
+    for field in ("run_id", "dataset", "target", "horizon", "config", "status"):
+        if run.get(field) in (None, ""):
+            raise ValueError(f"run record missing {field!r}")
+    if run["status"] == "completed" and not run.get("result"):
+        raise ValueError("a completed run must carry its real result")
+    doc = load_registry("runs", root)
+    entry = dict(run)
+    entry.setdefault("created_at", _now_iso())
+    entry, created = _upsert(doc["entries"], entry, "run_id")
+    if created:
+        save_registry("runs", doc, root)
+    return {"registered": created, "duplicate": not created, "entry": entry}
+
+
+def list_runs(root=None) -> list[dict]:
+    return load_registry("runs", root)["entries"]
+
+
+def get_run(run_id: str, root=None) -> dict:
+    for entry in list_runs(root):
+        if entry.get("run_id") == run_id:
+            return entry
+    raise KeyError(f"run {run_id!r} not registered")
+
+
+def run_experiment_job(record_id: str, target_col: str, horizon: int,
+                       config: Optional[dict] = None, root=None,
+                       candidates=("ridge", "random_forest", "hist_gb", "lightgbm"),
+                       notes: str = "", save_artifact: bool = True) -> dict:
+    """Actually execute a registered dataset through the locked-holdout runner.
+
+    This is the only way a run enters the registry: the metrics stored are the
+    ones returned by ``run_temporal_experiment`` for this dataset and config.
+    """
+    dataset = get_dataset(record_id, root)
+    path = _resolve_data_path(dataset["path"])
+    df = pd.read_csv(path)
+    config = dict(config or {})
+    started = datetime.now(timezone.utc)
+    result, _preds, fitted, _data = run_temporal_experiment(
+        df, target_col, horizon, candidates=candidates, **config)
+    finished = datetime.now(timezone.utc)
+    summary = summarize_experiment(result)
+    run_id = _run_id(dataset["sha256"], target_col, horizon, config, candidates)
+    artifact_path = None
+    if save_artifact and fitted:
+        import joblib
+        art_dir = model_lab_root(root) / "artifacts"
+        art_dir.mkdir(parents=True, exist_ok=True)
+        selected, model = next(iter(fitted.items()))
+        artifact_path = str(art_dir / f"{run_id}_{selected}.joblib")
+        joblib.dump({"model": model, "selected": selected,
+                     "features": result["split"]["feature_columns"],
+                     "target": target_col, "horizon": int(horizon),
+                     "config": config, "run_id": run_id,
+                     "dataset_record": dataset["record_id"],
+                     "dataset_sha256": dataset["sha256"]}, artifact_path)
+    status = "completed" if result["split"]["n_test"] else "infeasible"
+    run = {
+        "run_id": run_id,
+        "dataset": dataset["record_id"],
+        "dataset_id": dataset["dataset_id"],
+        "dataset_sha256": dataset["sha256"],
+        "target": target_col,
+        "horizon": int(horizon),
+        "config": config,
+        "candidates": list(candidates),
+        "status": status,
+        "started_at": started.isoformat(),
+        "finished_at": finished.isoformat(),
+        "duration_s": round((finished - started).total_seconds(), 2),
+        "artifact_path": artifact_path,
+        "result": summary,
+        "notes": notes,
+    }
+    return register_run(run, root)["entry"]
+
+
+def compare_runs(run_ids: Iterable[str], baseline: str = "persistence",
+                 metric: str = "rmse", root=None) -> dict:
+    """Side-by-side locked-test comparison of registered runs."""
+    rows = []
+    for run_id in run_ids:
+        run = get_run(run_id, root)
+        models = (run.get("result") or {}).get("models") or {}
+        base = (models.get(baseline) or {}).get("test") or {}
+        base_val = base.get(metric)
+        for name, entry in models.items():
+            test = entry.get("test") or {}
+            val = test.get(metric)
+            rows.append({
+                "run_id": run_id, "model": name, "kind": entry.get("kind"),
+                "n_test": test.get("n"), "mae": test.get("mae"),
+                "rmse": test.get("rmse"), "mase": test.get("mase"),
+                "bias": test.get("bias"), "r2": test.get("r2"),
+                "beats_baseline": (None if val is None or base_val is None
+                                   else bool(val < base_val)),
+                f"delta_{metric}_vs_{baseline}":
+                    (None if val is None or base_val is None
+                     else round(float(val - base_val), 4)),
+            })
+    ranked = sorted((r for r in rows if r.get(metric) is not None),
+                    key=lambda r: r[metric])
+    return {"metric": metric, "baseline": baseline, "rows": rows,
+            "ranking": [{"rank": i + 1, "run_id": r["run_id"], "model": r["model"],
+                         metric: r[metric]} for i, r in enumerate(ranked)]}
+
+
+# --------------------------------------------------------------- models
+
+
+def validate_model_metadata(metadata: dict, root=None) -> list[str]:
+    """Check a ModelMetadata entry against docs/intelligence/CONTRACTS.md."""
+    errors = []
+    for field in ("model_id", "version", "target", "features", "dataset_version",
+                  "metrics", "validation", "status", "card_path"):
+        if metadata.get(field) in (None, "", []):
+            errors.append(f"missing required field {field!r}")
+    status = metadata.get("status")
+    if status not in MODEL_STATUSES:
+        errors.append(f"status {status!r} not in {MODEL_STATUSES}")
+    metrics = metadata.get("metrics") or {}
+    if not isinstance(metrics, dict):
+        errors.append("metrics must be an object")
+    else:
+        unknown = set(metrics) - set(METRIC_KEYS)
+        if unknown:
+            errors.append(f"unknown metric keys {sorted(unknown)}")
+    validation = metadata.get("validation") or {}
+    protocol = validation.get("protocol")
+    if protocol not in VALIDATION_PROTOCOLS:
+        errors.append(f"validation.protocol {protocol!r} not in {VALIDATION_PROTOCOLS}")
+    n_test = validation.get("n_test")
+    if not isinstance(n_test, int) or n_test < 0:
+        errors.append("validation.n_test must be a non-negative integer")
+    if status in ("validated", "production"):
+        if metrics.get("mae") is None or metrics.get("rmse") is None:
+            errors.append(f"{status} requires mae and rmse")
+        if isinstance(n_test, int) and n_test < MIN_VALIDATION_ROWS:
+            errors.append(f"{status} requires n_test >= {MIN_VALIDATION_ROWS}")
+        if not metadata.get("baseline_comparison"):
+            errors.append(f"{status} requires a baseline_comparison")
+        card = metadata.get("card_path")
+        if card and root is not None:
+            card_path = Path(card)
+            if not card_path.is_absolute():
+                card_path = model_lab_root(root) / card_path
+            if not card_path.exists():
+                errors.append(f"card_path does not exist: {card_path}")
+    if status == "production":
+        if not metadata.get("approved_by"):
+            errors.append("production requires approved_by")
+        if not metadata.get("deployment_decision"):
+            errors.append("production requires an explicit deployment_decision")
+    return errors
+
+
+def register_model(metadata: dict, root=None, card_markdown: Optional[str] = None) -> dict:
+    """Register one ModelMetadata entry (optionally writing its card first)."""
+    entry = json.loads(json.dumps(metadata, default=_jsonable))
+    if card_markdown:
+        cards = model_lab_root(root) / "cards"
+        cards.mkdir(parents=True, exist_ok=True)
+        card_rel = Path("cards") / f"{entry['model_id']}_v{entry.get('version', 1)}.md"
+        (model_lab_root(root) / card_rel).write_text(card_markdown, encoding="utf-8")
+        entry["card_path"] = str(card_rel).replace("\\", "/")
+    errors = validate_model_metadata(entry, root)
+    if errors:
+        raise ValueError("invalid model metadata: " + "; ".join(errors))
+    doc = load_registry("models", root)
+    key = f"{entry['model_id']}@v{entry.get('version', 1)}"
+    for old in doc["entries"]:
+        if f"{old['model_id']}@v{old.get('version', 1)}" == key:
+            return {"registered": False, "duplicate": True, "entry": old}
+    entry.setdefault("registered_at", _now_iso())
+    entry["history"] = [{"ts": entry["registered_at"], "from": None,
+                         "to": entry["status"], "reason": "registered"}]
+    doc["entries"].append(entry)
+    save_registry("models", doc, root)
+    return {"registered": True, "duplicate": False, "entry": entry}
+
+
+def list_models(root=None, status: Optional[str] = None) -> list[dict]:
+    entries = load_registry("models", root)["entries"]
+    if status is not None:
+        entries = [e for e in entries if e.get("status") == status]
+    return entries
+
+
+def get_model(model_id: str, version: Optional[int] = None, root=None) -> dict:
+    for entry in list_models(root):
+        if entry.get("model_id") == model_id and (
+                version is None or int(entry.get("version", 1)) == int(version)):
+            return entry
+    raise KeyError(f"model {model_id!r} not registered")
+
+
+def set_model_status(model_id: str, status: str, reason: str = "",
+                     version: Optional[int] = None, root=None,
+                     approved_by: Optional[str] = None) -> dict:
+    """Move a registered model to a new status, enforcing the contract checks."""
+    doc = load_registry("models", root)
+    for entry in doc["entries"]:
+        if entry.get("model_id") != model_id:
+            continue
+        if version is not None and int(entry.get("version", 1)) != int(version):
+            continue
+        old = entry.get("status")
+        if status == old:
+            return {"updated": False, "entry": entry, "reason": "already in status"}
+        allowed = {"experimental": {"validated", "rejected"},
+                   "validated": {"production", "rejected"},
+                   "production": {"rejected"}, "rejected": {"experimental"}}
+        if status not in allowed.get(old, set()):
+            raise ValueError(f"illegal status transition {old} -> {status}")
+        probe = dict(entry, status=status)
+        if approved_by:
+            probe["approved_by"] = approved_by
+        errors = validate_model_metadata(probe, root)
+        if errors:
+            raise ValueError("status change rejected: " + "; ".join(errors))
+        entry["status"] = status
+        entry.setdefault("history", []).append({
+            "ts": _now_iso(), "from": old, "to": status,
+            "reason": reason, "approved_by": approved_by})
+        save_registry("models", doc, root)
+        return {"updated": True, "entry": entry}
+    raise KeyError(f"model {model_id!r} not registered")
+
+
+def record_retrain(model_id: str, run_id: str, decision: str,
+                   metrics: Optional[dict] = None, notes: str = "", root=None) -> dict:
+    """Append one retraining decision (promoted / rejected / skipped)."""
+    if decision not in ("promoted", "rejected", "skipped"):
+        raise ValueError("decision must be promoted / rejected / skipped")
+    get_model(model_id, root=root)  # must exist
+    if run_id:
+        get_run(run_id, root)  # must reference a real run
+    doc = load_registry("retrain_history", root)
+    entry = {"ts": _now_iso(), "model_id": model_id, "run_id": run_id,
+             "decision": decision, "metrics": metrics or {}, "notes": notes}
+    doc["entries"].append(entry)
+    save_registry("retrain_history", doc, root)
+    return entry
+
+
+# ------------------------------------------------------- public snapshot
+
+
+def public_registry_snapshot(root=None) -> dict:
+    """Sanitized, read-only view of the registry for public serving.
+
+    Datasets expose no filesystem paths, runs only completed summaries, and
+    models only those with a locked validation split of at least
+    ``MIN_VALIDATION_ROWS`` rows and status validated/production.
+    """
+    datasets = []
+    for d in list_datasets(root):
+        stats = d.get("stats") or {}
+        datasets.append({"dataset_id": d.get("dataset_id"),
+                         "record_id": d.get("record_id"),
+                         "rows": d.get("rows"), "target": d.get("target"),
+                         "source": d.get("source"), "provenance": d.get("provenance"),
+                         "units": d.get("units"), "n_sites": stats.get("n_sites"),
+                         "ts_min": stats.get("ts_min"), "ts_max": stats.get("ts_max")})
+    runs = []
+    for r in list_runs(root):
+        if r.get("status") != "completed":
+            continue
+        runs.append({"run_id": r.get("run_id"), "dataset": r.get("dataset_id"),
+                     "target": r.get("target"), "horizon": r.get("horizon"),
+                     "config": r.get("config"), "status": r.get("status"),
+                     "created_at": r.get("created_at"),
+                     "split": (r.get("result") or {}).get("split"),
+                     "models": (r.get("result") or {}).get("models"),
+                     "selected_by_calib_rmse":
+                         (r.get("result") or {}).get("selected_by_calib_rmse")})
+    models, cards, history = [], {}, {}
+    for m in list_models(root):
+        validation = m.get("validation") or {}
+        if m.get("status") not in ("validated", "production"):
+            continue
+        if validation.get("protocol") not in VALIDATION_PROTOCOLS:
+            continue
+        if int(validation.get("n_test") or 0) < MIN_VALIDATION_ROWS:
+            continue
+        public = {k: m.get(k) for k in
+                  ("model_id", "version", "target", "features", "dataset_version",
+                   "metrics", "validation", "status", "baseline_comparison")}
+        public["registered_at"] = m.get("registered_at")
+        models.append(public)
+        card = m.get("card_path")
+        if card:
+            p = Path(card)
+            if not p.is_absolute():
+                p = model_lab_root(root) / p
+            if p.exists():
+                cards[m["model_id"]] = p.read_text(encoding="utf-8")
+        history[m["model_id"]] = [
+            h for h in load_registry("retrain_history", root)["entries"]
+            if h.get("model_id") == m["model_id"]]
+    return {"schema_version": REGISTRY_SCHEMA_VERSION,
+            "generated_at": _now_iso(),
+            "datasets": datasets, "runs": runs, "models": models,
+            "model_cards": cards, "retrain_history": history}
+
+
+def export_public_registry(root=None, out=None) -> Path:
+    """Write ``public_registry.json`` next to the registry (or to ``out``)."""
+    path = Path(out) if out else model_lab_root(root) / "public_registry.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(public_registry_snapshot(root), indent=2,
+                               default=_jsonable), encoding="utf-8")
+    return path
+
+
+# ------------------------------------------------------------------- CLI
+
+
+def _cli_json(text: str) -> dict:
+    if text.startswith("@"):
+        return json.loads(Path(text[1:]).read_text(encoding="utf-8"))
+    return json.loads(text)
+
+
+def main(argv=None) -> int:
+    """Model Laboratory CLI (real jobs only).
+
+    Examples (from ``pern-ai/``):
+        python -m app.model_lab datasets
+        python -m app.model_lab inspect --csv data/real_history_5y.csv --target temperature
+        python -m app.model_lab run --dataset <record_id> --target temperature \
+            --horizon 1 --config '{"freq":"D","season":365,"lag_steps":[1,7]}'
+        python -m app.model_lab compare --run <run_id> ...
+        python -m app.model_lab models
+        python -m app.model_lab export-public
+    """
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m app.model_lab", description=__doc__)
+    ap.add_argument("--root", default=None, help="registry root (default models/model_lab)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("datasets", help="list registered datasets")
+    sub.add_parser("runs", help="list registered runs")
+    sub.add_parser("models", help="list registered models")
+    sub.add_parser("retrain-history", help="list retraining decisions")
+
+    p = sub.add_parser("inspect", help="inspect a CSV dataset")
+    p.add_argument("--csv", required=True)
+    p.add_argument("--target", default="target")
+    p.add_argument("--value-col", action="append", default=[])
+
+    p = sub.add_parser("register-dataset", help="register a dataset manifest")
+    p.add_argument("--manifest", required=True, help="JSON file or inline JSON")
+    p.add_argument("--dataset-id", required=True)
+    p.add_argument("--csv", required=True)
+    p.add_argument("--target", required=True)
+    p.add_argument("--source", required=True)
+    p.add_argument("--provenance", required=True)
+    p.add_argument("--value-col", action="append", default=[])
+
+    p = sub.add_parser("run", help="execute a real locked-holdout run")
+    p.add_argument("--dataset", required=True, help="dataset record_id / dataset_id")
+    p.add_argument("--target", required=True)
+    p.add_argument("--horizon", type=int, default=1)
+    p.add_argument("--config", default="{}", help="JSON config or @file.json")
+    p.add_argument("--candidates", default="ridge,random_forest,hist_gb,lightgbm")
+    p.add_argument("--notes", default="")
+
+    p = sub.add_parser("compare", help="compare locked-test metrics of runs")
+    p.add_argument("--run", action="append", required=True)
+    p.add_argument("--metric", default="rmse")
+    p.add_argument("--baseline", default="persistence")
+
+    p = sub.add_parser("model-status", help="change a model's validation status")
+    p.add_argument("--model-id", required=True)
+    p.add_argument("--status", required=True, choices=MODEL_STATUSES)
+    p.add_argument("--reason", default="")
+    p.add_argument("--version", type=int, default=None)
+    p.add_argument("--approved-by", default=None)
+
+    p = sub.add_parser("retrain", help="record a retraining decision")
+    p.add_argument("--model-id", required=True)
+    p.add_argument("--run", required=True)
+    p.add_argument("--decision", required=True,
+                   choices=["promoted", "rejected", "skipped"])
+    p.add_argument("--notes", default="")
+
+    p = sub.add_parser("export-public", help="write the sanitized public snapshot")
+    p.add_argument("--out", default=None)
+
+    args = ap.parse_args(argv)
+    root = args.root
+    if args.cmd == "datasets":
+        for d in list_datasets(root):
+            print(f"{d['record_id']:40s} rows={d['rows']:>7} target={d['target']:>12} "
+                  f"source={d['source']} provenance={d['provenance']}")
+    elif args.cmd == "runs":
+        for r in list_runs(root):
+            print(f"{r['run_id']:24s} {r['status']:10s} h={r['horizon']} "
+                  f"target={r['target']:>10} dataset={r.get('dataset_id')}")
+    elif args.cmd == "models":
+        for m in list_models(root):
+            print(f"{m['model_id']:40s} v{m.get('version')} status={m['status']:12s} "
+                  f"target={m['target']}")
+    elif args.cmd == "retrain-history":
+        for e in load_registry("retrain_history", root)["entries"]:
+            print(f"{e['ts']} {e['model_id']:30s} {e['decision']:9s} run={e['run_id']}")
+    elif args.cmd == "inspect":
+        print(json.dumps(inspect_dataset(args.csv, target_col=args.target,
+                                         value_cols=args.value_col),
+                         indent=2, default=_jsonable))
+    elif args.cmd == "register-dataset":
+        base = _cli_json(args.manifest) if args.manifest.startswith(("{", "@")) else {}
+        manifest = dict(base, dataset_id=args.dataset_id, path=args.csv,
+                        target=args.target, source=args.source,
+                        provenance=args.provenance)
+        built = dataset_manifest(_resolve_data_path(args.csv), target=args.target,
+                                 dataset_id=args.dataset_id, source=args.source,
+                                 provenance=args.provenance,
+                                 value_cols=args.value_col)
+        built.update({k: v for k, v in manifest.items() if k not in built})
+        print(json.dumps(register_dataset(built, root), indent=2, default=_jsonable))
+    elif args.cmd == "run":
+        cfg = _cli_json(args.config)
+        cands = tuple(c.strip() for c in args.candidates.split(",") if c.strip())
+        run = run_experiment_job(args.dataset, args.target, args.horizon, cfg,
+                                 root=root, candidates=cands, notes=args.notes)
+        print(json.dumps({k: run[k] for k in
+                          ("run_id", "status", "duration_s", "artifact_path")},
+                         indent=2))
+    elif args.cmd == "compare":
+        print(json.dumps(compare_runs(args.run, baseline=args.baseline,
+                                      metric=args.metric, root=root),
+                         indent=2, default=_jsonable))
+    elif args.cmd == "model-status":
+        print(json.dumps(set_model_status(args.model_id, args.status,
+                                          reason=args.reason, version=args.version,
+                                          root=root, approved_by=args.approved_by),
+                         indent=2, default=_jsonable))
+    elif args.cmd == "retrain":
+        print(json.dumps(record_retrain(args.model_id, args.run, args.decision,
+                                        notes=args.notes, root=root), indent=2))
+    elif args.cmd == "export-public":
+        print(export_public_registry(root=root, out=args.out))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

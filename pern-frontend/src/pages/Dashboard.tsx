@@ -1,3 +1,20 @@
+/**
+ * Dashboard (/)
+ * ------------
+ * Structural migration to the approved reference's Briefing composition
+ * (PERN-UI-Reference/pages/Dashboard.tsx):
+ *   - one featured briefing (status, headline, short reading, actions)
+ *   - a two-column split: the working column and a 296px ruled rail
+ *   - rail = Domains index (icon, name, context, value) + snapshot facts
+ *     + compliance/wind + system health + physical-sensor ledger
+ *   - flat ruled sections instead of card tiles; no decorative chrome.
+ *
+ * Real PERN behaviour is unchanged: useData/useDevice live state, EHI trend
+ * from history, compliance and wind stats from the backend, health probe,
+ * CSV exports and the live/simulation switch. Text nodes asserted by
+ * src/__tests__/pages.test.tsx ('75%', '5.2', '210°', '9.5',
+ * 'Loading wind data…', 'System health unavailable') are kept verbatim.
+ */
 import { useState, useEffect } from 'react';
 import { useData } from '../lib/data-provider';
 import { useI18n } from '../lib/i18n';
@@ -5,8 +22,8 @@ import { useNavigate } from 'react-router';
 import {
   AlertTriangle, Users, Droplet, Wind,
   Zap, ArrowRight, TrendingUp, Activity, Loader2,
-  Download, FileSpreadsheet, FileText, Server, BarChart3,
-  Gauge as GaugeIcon
+  Download, FileSpreadsheet, FileText, Server,
+  Gauge as GaugeIcon, Cpu,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer
@@ -17,10 +34,11 @@ import { getEHIHistory } from '../lib/historical-data';
 import { epaAQIMulti } from '../lib/epa-standards';
 import { SENSOR_TYPES } from '../lib/constants';
 import { apiClient } from '../lib/api-client';
-import {
-  PageHeader, StatCard, LiveBadge, Btn, Pill, Badge, Card,
-  SectionTitle, Gauge, fmt
-} from '../components/ui';
+import { LiveBadge, Btn, Gauge, fmt } from '../components/ui';
+import { PageBar, Section, Facts, Tag } from '../components/page-kit';
+import { PageIntro, Def } from '../components/ux1/PageIntro';
+
+/* ---------- conditions & compliance (backend brief) ---------- */
 
 function ComplianceWindBrief({ noRealData }: { noRealData: boolean }) {
   const [compliance, setCompliance] = useState<{ countries: number; frameworks: number; overallPct: number } | null>(null);
@@ -45,46 +63,25 @@ function ComplianceWindBrief({ noRealData }: { noRealData: boolean }) {
   }, []);
   if (noRealData) return null;
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 md:mb-6 grid-entrance">
-      <Card hover={false} className="flex items-center gap-4 p-4">
-        <div className="w-10 h-10 rounded-[var(--radius-sm)] bg-[var(--emerald-dim)] flex items-center justify-center shrink-0">
-          <BarChart3 size={18} className="text-[var(--emerald)]" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-[var(--text-tertiary)] font-medium">Compliance Overview</div>
-          {compliance ? (
-            <div className="flex items-center gap-4 mt-1.5">
-              <div><span className="text-lg font-bold tabular-nums text-[var(--emerald)]">{compliance.countries}</span> <span className="text-xs text-[var(--text-tertiary)]">countries</span></div>
-              <div><span className="text-lg font-bold tabular-nums text-[var(--cyan)]">{compliance.frameworks}</span> <span className="text-xs text-[var(--text-tertiary)]">frameworks</span></div>
-              <div><span className="text-lg font-bold tabular-nums text-[var(--violet)]">{compliance.overallPct}%</span> <span className="text-xs text-[var(--text-tertiary)]">avg compliance</span></div>
-            </div>
-          ) : (
-            <div className="text-xs text-[var(--text-disabled)] mt-1">Loading compliance data…</div>
-          )}
-        </div>
-        <Btn variant="ghost" size="sm" onClick={() => navigate('/analytics')}>Details</Btn>
-      </Card>
-      <Card hover={false} className="flex items-center gap-4 p-4">
-        <div className="w-10 h-10 rounded-[var(--radius-sm)] bg-[var(--cyan-dim)] flex items-center justify-center shrink-0">
-          <Wind size={18} className="text-[var(--cyan)]" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-[var(--text-tertiary)] font-medium">Current Wind</div>
-          {wind ? (
-            <div className="flex items-center gap-4 mt-1.5">
-              <div><span className="text-lg font-bold tabular-nums text-[var(--cyan)]">{fmt(wind.speed)}</span> <span className="text-xs text-[var(--text-tertiary)]">m/s</span></div>
-              <div><span className="text-lg font-bold tabular-nums text-[var(--text-primary)]">{wind.direction}°</span> <span className="text-xs text-[var(--text-tertiary)]">direction</span></div>
-              <div><span className="text-lg font-bold tabular-nums text-[var(--amber)]">{fmt(wind.gust)}</span> <span className="text-xs text-[var(--text-tertiary)]">gust</span></div>
-            </div>
-          ) : (
-            <div className="text-xs text-[var(--text-disabled)] mt-1">Loading wind data…</div>
-          )}
-        </div>
-        <Btn variant="ghost" size="sm" onClick={() => navigate('/map')}>Map</Btn>
-      </Card>
-    </div>
+    <section aria-labelledby="brief" className="mt-8">
+      <h2 id="brief" className="mb-1.5 text-md">Conditions &amp; compliance</h2>
+      <Facts
+        items={[
+          compliance && ['Compliance', <span key="cv"><span>{compliance.overallPct}%</span> average · {compliance.countries} countries reporting · {compliance.frameworks} frameworks</span>],
+          wind && ['Wind', <span key="wv"><span>{fmt(wind.speed)}</span> m/s · <span>{wind.direction}°</span> · gust <span>{fmt(wind.gust)}</span> m/s</span>],
+          !compliance && ['Compliance', <span key="c" className="text-ink-3">Loading compliance data…</span>],
+          !wind && ['Wind', <span key="w" className="text-ink-3">Loading wind data…</span>],
+        ]}
+      />
+      <div className="mt-2.5 flex gap-3">
+        <button type="button" onClick={() => navigate('/compliance')} className="link text-xs">Compliance details</button>
+        <button type="button" onClick={() => navigate('/map')} className="link text-xs">Wind map</button>
+      </div>
+    </section>
   );
 }
+
+/* ---------- EHI trend ---------- */
 
 function EhiTrendChart({ ehi: _ehi }: { ehi: number }) {
   const { selectedDevice } = useDevice();
@@ -92,7 +89,7 @@ function EhiTrendChart({ ehi: _ehi }: { ehi: number }) {
 
   if (history.length < 2) {
     return (
-      <div className="h-40 md:h-56 flex flex-col items-center justify-center text-[var(--text-disabled)] text-sm gap-2">
+      <div className="flex h-40 flex-col items-center justify-center gap-2 text-sm text-ink-3 md:h-52">
         <TrendingUp size={18} className="opacity-40" />
         <span>Not enough readings for trend</span>
       </div>
@@ -102,7 +99,7 @@ function EhiTrendChart({ ehi: _ehi }: { ehi: number }) {
   const data = history.map((v, i) => ({ t: i + 1, ehi: v }));
 
   return (
-    <div className="h-40 md:h-56">
+    <div className="h-40 md:h-52">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
           <ChartGrid />
@@ -113,10 +110,10 @@ function EhiTrendChart({ ehi: _ehi }: { ehi: number }) {
             type="natural"
             dataKey="ehi"
             name="EHI"
-            stroke="var(--emerald)"
-            strokeWidth={2.5}
-            dot={{ fill: 'var(--emerald)', strokeWidth: 2, r: 3 }}
-            activeDot={{ r: 5, strokeWidth: 0, fill: 'var(--emerald)' }}
+            stroke="var(--ds-s1)"
+            strokeWidth={2}
+            dot={{ fill: 'var(--ds-s1)', strokeWidth: 2, r: 2.5 }}
+            activeDot={{ r: 4.5, strokeWidth: 0, fill: 'var(--ds-s1)' }}
           />
         </LineChart>
       </ResponsiveContainer>
@@ -124,13 +121,7 @@ function EhiTrendChart({ ehi: _ehi }: { ehi: number }) {
   );
 }
 
-function computeAQI(pm25: number | null): number {
-  return epaAQIMulti({ pm25: pm25 ?? undefined });
-}
-function computeWQI(ph: number | null): number {
-  const pH = ph ?? 7.2;
-  return Math.round(Math.abs(pH - 7.15) * 18);
-}
+/* ---------- export ---------- */
 
 function ExportDropdown() {
   const [open, setOpen] = useState(false);
@@ -161,11 +152,11 @@ function ExportDropdown() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1 z-50 bg-[var(--bg-2)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-lg py-1 min-w-[180px] animate-pop">
-            <button onClick={() => handleExport('csv-readings')} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] transition-colors">
+          <div className="float absolute end-0 top-full z-50 mt-1 min-w-[180px] py-1">
+            <button type="button" onClick={() => handleExport('csv-readings')} className="menu-item flex w-full items-center gap-2 px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-hover hover:text-ink">
               <FileSpreadsheet size={14} /> Sensor Data (CSV)
             </button>
-            <button onClick={() => handleExport('csv-alerts')} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] transition-colors">
+            <button type="button" onClick={() => handleExport('csv-alerts')} className="menu-item flex w-full items-center gap-2 px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-hover hover:text-ink">
               <FileText size={14} /> Alert History (CSV)
             </button>
           </div>
@@ -174,6 +165,22 @@ function ExportDropdown() {
     </div>
   );
 }
+
+/* ---------- helpers ---------- */
+
+function computeAQI(pm25: number | null): number {
+  return epaAQIMulti({ pm25: pm25 ?? undefined });
+}
+function computeWQI(ph: number | null): number {
+  const pH = ph ?? 7.2;
+  return Math.round(Math.abs(pH - 7.15) * 18);
+}
+/** A missing metric must read as "not measured" (em dash), never as an empty cell or a zero. */
+function display(v: number | string | null | undefined): number | string {
+  return v === null || v === undefined || v === '' ? '—' : v;
+}
+
+/* ---------- page ---------- */
 
 export default function Dashboard() {
   const { data, isLive, setLiveMode, mqttConnected, lastUpdate, simulateNewReading, canSimulate, hasRealData } = useData();
@@ -215,17 +222,44 @@ export default function Dashboard() {
   const activeAlerts = data.virtualSensors.filter(v => v.category === 'poor' || v.category === 'critical').length;
   const connectedCount = connectedDevices.filter(d => d.status === 'connected').length;
 
-  const aqiValue = aqiSensor ? aqiSensor.value : (noRealData ? '—' : computeAQI(data.physical.pm25));
-  const wqiValue = wqiSensor ? wqiSensor.value : (noRealData ? '—' : computeWQI(data.physical.ph));
+  const aqiValue = display(aqiSensor?.value ?? (noRealData ? null : computeAQI(data.physical.pm25)));
+  const wqiValue = display(wqiSensor?.value ?? (noRealData ? null : computeWQI(data.physical.ph)));
+
+  // Headline and reading are derived from real state only. No fabricated claims.
+  const headline = !ehiValid
+    ? 'No environmental health reading yet'
+    : noRealData
+      ? 'Live mode is on, waiting for real readings'
+      : `Environmental health is ${String(category.label).toLowerCase()} at ${fmt(data.ehi)} of 100`;
+  const pm25 = data.physical.pm25;
+  const reading = [
+    pm25 !== undefined ? `Fine particles (PM2.5) read ${fmt(pm25)} µg/m³` : null,
+    aqiValue !== '—' && aqiValue !== undefined ? `air quality index ${fmt(aqiValue)}` : null,
+    activeAlerts > 0 ? `${activeAlerts} alert${activeAlerts === 1 ? '' : 's'} need attention` : 'no active alert',
+    connectedCount > 0 ? `${connectedCount} device${connectedCount === 1 ? '' : 's'} connected` : 'no device connected',
+  ].filter(Boolean).join('; ') + '.';
+
+  const domainRows = [
+    { id: 'air', icon: Wind, color: 'var(--ds-aqua)', label: 'Air quality', sub: 'PM2.5 · AQI', value: aqiValue, to: '/sensors' },
+    { id: 'water', icon: Droplet, color: 'var(--ds-s5)', label: 'Water quality', sub: 'pH · WQI', value: wqiValue, to: '/sensors' },
+    { id: 'alerts', icon: AlertTriangle, color: 'var(--ds-alert)', label: 'Active alerts', sub: 'Poor or critical sensors', value: noRealData ? '—' : activeAlerts, to: '/alerts' },
+    { id: 'devices', icon: Cpu, color: 'var(--ds-mineral)', label: 'Devices', sub: `${connectedDevices.length} registered`, value: noRealData ? '—' : `${connectedCount}/${connectedDevices.length}`, to: '/devices' },
+  ];
 
   return (
-    <div className="max-w-[1400px] mx-auto">
-      <PageHeader
+    <div className="mx-auto max-w-[1400px]">
+      <PageBar
+        eyebrow={t('header.platform')}
         title={t('dashboard.title.page')}
-        subtitle={`${data.location}${selectedDevice ? ` · ${selectedDevice.name}` : ''}`}
-        right={
-          <div className="flex items-center gap-2">
-            <LiveBadge on={isLive && mqttConnected} />
+        context={
+          <>
+            <span className="truncate">{data.location}{selectedDevice ? ` · ${selectedDevice.name}` : ''}</span>
+            <LiveBadge on={isLive && mqttConnected} label={isLive ? undefined : 'Simulation'} />
+            {ehiValid && <span className="num hidden text-xs text-ink-3 sm:inline">Updated {new Date(lastUpdate).toLocaleTimeString()}</span>}
+          </>
+        }
+        actions={
+          <>
             <ExportDropdown />
             <Btn
               variant={isLive ? 'primary' : 'ghost'}
@@ -240,173 +274,206 @@ export default function Dashboard() {
             <Btn variant="ghost" disabled={!canSimulate || isLive} onClick={simulateNewReading}>
               <Zap size={14} /> Generate
             </Btn>
-          </div>
+          </>
         }
       />
 
+      <PageIntro
+        question="What is the environment like right now, and what needs attention?"
+        detail="EHI is a 0–100 health score (higher is healthier) that blends air quality, water quality and device coverage. Start with the briefing; if a domain looks off, open it for evidence."
+        next={[
+          { label: 'Investigate a location', to: '/explorer' },
+          { label: 'Evidence & sources', to: '/observatory' },
+        ]}
+      />
+
       {isSwitchingMode && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] animate-fade-in">
-          <div className="glass rounded-[var(--radius-lg)] px-6 py-4 flex items-center gap-3">
-            <Loader2 size={18} className="animate-spin text-[var(--emerald)]" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="float flex items-center gap-3 px-6 py-4">
+            <Loader2 size={18} className="animate-spin text-accent-text" />
             <span className="text-sm font-medium">{t('dashboard.switchingMode', undefined, { mode: isLive ? t('dashboard.mode.live') : t('dashboard.mode.simulation') })}</span>
           </div>
         </div>
       )}
 
-      {/* EHI Hero */}
-      <Card className="mb-4 md:mb-6 stagger-1" hover={false}>
-        <div className="p-4 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-6">
-          <div className="flex items-center gap-4 md:gap-6">
-            <Gauge value={ehiValid ? data.ehi : 0} max={100} size={96} label="EHI" unit="%" />
-            <div>
-              <SectionTitle className="text-[var(--emerald)] !mb-1">{t('dashboard.ehi.label')}</SectionTitle>
-              <div className="text-3xl md:text-[48px] font-bold tracking-tighter mt-1">{ehiValid ? fmt(data.ehi) : '—'}</div>
-              <div className="flex items-center gap-3 mt-2">
-                <Pill tone={category.color}>{category.label}</Pill>
-                {ehiValid && (
-                  <span className="text-xs text-[var(--text-tertiary)] hidden sm:inline">
-                    Updated {new Date(lastUpdate).toLocaleTimeString()}
-                  </span>
-                )}
-              </div>
+      <div className="mt-7 grid gap-x-14 gap-y-11 xl:grid-cols-[minmax(0,1fr)_296px]">
+        {/* Working column: featured briefing, trend, virtual-sensor ledger */}
+        <div className="min-w-0">
+          <section aria-label="Environmental briefing" data-tour="situation">
+            <div className="flex flex-wrap items-center gap-2.5 text-sm text-ink-3">
+              <span className="inline-flex items-center gap-1.5"><GaugeIcon size={14} /> {t('dashboard.ehi.label')}</span>
+              <Tag tone={category.color === 'emerald' ? 'accent' : category.color === 'amber' ? 'amber' : category.color === 'rose' ? 'alert' : undefined}>
+                {category.label}
+              </Tag>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Btn variant="ghost" size="sm" onClick={() => navigate('/virtual-sensors')}>
-              <GaugeIcon size={13} /> Virtual
-            </Btn>
-            <Btn variant="ghost" size="sm" onClick={() => navigate('/sensors')}>
-              <Activity size={13} /> Sensors
-            </Btn>
-            <Btn variant="primary" size="sm" onClick={() => navigate('/ai')}>
-              <TrendingUp size={13} /> AI Analysis <ArrowRight size={13} />
-            </Btn>
-          </div>
-        </div>
-      </Card>
-
-      {/* Quick Stats — 2 cols mobile, 4 cols desktop */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 mb-4 md:mb-6 grid-entrance">
-        <StatCard label={t('dashboard.stat.airQualityIndex')} value={aqiValue} unit="AQI" accent="emerald" icon={<Wind size={16} />} />
-        <StatCard label={t('dashboard.stat.waterQualityIndex')} value={wqiValue} unit="WQI" accent="cyan" icon={<Droplet size={16} />} />
-        <StatCard label={t('dashboard.stat.activeAlerts')} value={noRealData ? '—' : activeAlerts} accent="rose" icon={<AlertTriangle size={16} />} />
-        <StatCard label={t('dashboard.stat.connectedDevices')} value={noRealData ? '—' : connectedCount} accent="violet" icon={<Users size={16} />} />
-      </div>
-
-      {/* Compliance & Wind Brief */}
-      <ComplianceWindBrief noRealData={noRealData} />
-
-      {/* EHI Trend */}
-      <Card className="mb-4 md:mb-6 stagger-3" hover={false}>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <div className="font-semibold text-[var(--text-primary)]">{t('dashboard.chart.ehiTrendTitle')}</div>
-            <div className="text-xs text-[var(--text-tertiary)] flex items-center gap-1 mt-0.5">
-              <TrendingUp size={12} /> {category.label} {t('dashboard.chart.trendSuffix')}
+            <h2 className="mt-2 max-w-[26ch] text-[2.1rem] leading-[1.16] [font-weight:430]">{headline}</h2>
+            <p className="mt-2.5 max-w-[62ch] text-md text-ink-2">{reading}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <Btn variant="primary" size="sm" onClick={() => navigate('/ai')}>AI analysis <ArrowRight size={13} /></Btn>
+              <Btn variant="ghost" size="sm" onClick={() => navigate('/sensors')}><Activity size={13} /> Sensors</Btn>
+              <Btn variant="ghost" size="sm" onClick={() => navigate('/virtual-sensors')}><GaugeIcon size={13} /> Virtual</Btn>
+              <span className="ms-auto flex items-baseline gap-2 pe-1">
+                <span className="num text-3xl leading-none text-ink [font-weight:330]">{ehiValid ? fmt(data.ehi) : '—'}</span>
+                <Def term="EHI / 100" className="text-xs text-ink-3">0–100 health score, higher is healthier. It blends air quality, water quality and how much of the device fleet is reporting.</Def>
+              </span>
             </div>
-          </div>
-          <Btn variant="ghost" size="sm" onClick={() => navigate('/analytics')}>
-            {t('dashboard.button.viewAnalytics')} <ArrowRight size={12} />
-          </Btn>
-        </div>
-        {ehiValid ? (
-          <EhiTrendChart ehi={data.ehi} />
-        ) : (
-          <div className="h-40 md:h-56 flex items-center justify-center text-[var(--text-disabled)] text-sm">
-            {noRealData ? 'Awaiting real EHI data from connected devices…' : 'No trend data yet.'}
-          </div>
-        )}
-      </Card>
-
-      {/* Virtual Sensors — 2 cols mobile, 3 cols md, 5 cols lg */}
-      <div className="mb-4 md:mb-6">
-        <div className="flex items-center justify-between mb-3">
-          <SectionTitle className="flex items-center gap-2 !mb-0">
-            <Activity size={16} className="text-[var(--emerald)]" /> {t('dashboard.section.virtualSensors')}
-          </SectionTitle>
-          <Btn variant="ghost" size="sm" onClick={() => navigate('/sensors')}>
-            {t('dashboard.button.viewAll')} <ArrowRight size={12} />
-          </Btn>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 md:gap-3 grid-entrance">
-          {data.virtualSensors.slice(0, 5).map((vs, idx) => (
-            <Card key={idx} className="flex flex-col p-3 md:p-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <div className="text-[10px] md:text-xs text-[var(--text-tertiary)]">{vs.name}</div>
-                  <div className="text-xl md:text-2xl font-bold tracking-tight mt-1 text-[var(--text-primary)]">{fmt(vs.value)}</div>
-                  <div className="text-[10px] md:text-[11px] text-[var(--text-disabled)]">{vs.unit}</div>
+            <div className="mt-4 flex items-center gap-6 border-t border-line pt-4">
+              <Gauge value={ehiValid ? data.ehi : 0} max={100} size={104} label="EHI" unit="%" />
+              <dl className="min-w-0 flex-1 text-sm">
+                <div className="flex items-baseline justify-between gap-4 border-b border-line py-1.5">
+                  <dt><Def term="Air" className="text-ink-3">US EPA Air Quality Index from PM2.5. Higher is worse (0–50 good, 100+ unhealthy for sensitive groups).</Def></dt>
+                  <dd className="num text-ink">{aqiValue}</dd>
                 </div>
-                <Badge category={vs.category} />
+                <div className="flex items-baseline justify-between gap-4 border-b border-line py-1.5">
+                  <dt><Def term="Water" className="text-ink-3">Water quality index derived from pH and related water readings. Higher is better.</Def></dt>
+                  <dd className="num text-ink">{wqiValue}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 py-1.5">
+                  <dt><Def term="Devices connected" className="text-ink-3">Devices currently reporting to the platform, out of all registered devices.</Def></dt>
+                  <dd className="num text-ink">{connectedCount}/{connectedDevices.length}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section aria-labelledby="trend" className="mt-10">
+            <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 id="trend" className="text-md">{t('dashboard.chart.ehiTrendTitle')}</h2>
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-3">
+                  <TrendingUp size={12} /> {category.label} {t('dashboard.chart.trendSuffix')}
+                </p>
               </div>
-              <div className="mt-auto pt-2 text-[9px] md:text-[10px] text-[var(--text-disabled)] line-clamp-2 font-mono">{vs.formula}</div>
-            </Card>
-          ))}
-        </div>
-      </div>
+              <Btn variant="ghost" size="sm" onClick={() => navigate('/analytics')}>
+                {t('dashboard.button.viewAnalytics')} <ArrowRight size={12} />
+              </Btn>
+            </div>
+            <div className="border-t border-line pt-4">
+              {ehiValid ? (
+                <EhiTrendChart ehi={data.ehi} />
+              ) : (
+                <div className="flex h-40 items-center justify-center text-sm text-ink-3 md:h-52">
+                  {noRealData ? 'Awaiting real EHI data from connected devices…' : 'No trend data yet.'}
+                </div>
+              )}
+            </div>
+          </section>
 
-      {/* Live Physical Sensors — 3 cols mobile, 5 cols md, 7 cols lg */}
-      {(backendHealth || backendHealthFailed) && (
-        <Card hover={false} className="mb-4 md:mb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <Server size={14} className="text-[var(--text-tertiary)]" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">System Health</span>
-          </div>
-          {backendHealth ? (
-            <div className="flex flex-wrap gap-4 text-xs">
-              <span className="flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${backendHealth.status === 'ok' ? 'bg-[var(--emerald)]' : 'bg-[var(--rose)]'}`} />
-                Backend <span className="text-[var(--text-disabled)]">v2.7.0</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${mqttConnected ? 'bg-[var(--emerald)]' : 'bg-[var(--amber)]'}`} />
-                MQTT {mqttConnected ? 'Connected' : 'Disconnected'}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${backendHealth.db.startsWith('ok') ? 'bg-[var(--emerald)]' : 'bg-[var(--amber)]'}`} />
-                Database {backendHealth.db}
-              </span>
-              <span className="text-[var(--text-disabled)]">
-                Uptime {Math.floor(backendHealth.uptime / 60)}m
-              </span>
-              <span className="text-[var(--text-disabled)]">
-                {Object.keys(data.physical).length} active sensors
-              </span>
-            </div>
-          ) : (
-            <div className="text-xs text-[var(--amber)]">
-              System health unavailable — the backend did not return a valid health response. Other panels are unaffected.
-            </div>
+          <Section
+            title={t('dashboard.section.virtualSensors')}
+            actions={<Btn variant="ghost" size="sm" onClick={() => navigate('/sensors')}>{t('dashboard.button.viewAll')} <ArrowRight size={12} /></Btn>}
+          >
+            <ul className="border-t border-line">
+              {data.virtualSensors.slice(0, 5).map((vs, idx) => (
+                <li key={idx} className="flex items-center gap-4 border-b border-line py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm text-ink">{vs.name}</span>
+                    <span className="block truncate font-mono text-[10px] text-ink-3">{vs.formula}</span>
+                  </span>
+                  <span className="num shrink-0 text-end">
+                    <span className="text-lg font-semibold tabular-nums text-ink">{fmt(vs.value)}</span>
+                    <span className="ms-1 text-[11px] text-ink-3">{vs.unit}</span>
+                  </span>
+                  <Tag>{vs.category}</Tag>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+
+        {/* Ruled rail */}
+        <aside className="min-w-0">
+          <section aria-labelledby="domains">
+            <h2 id="domains" className="mb-1.5 text-md">Domains</h2>
+            <ul>
+              {domainRows.map((d) => {
+                const Icon = d.icon;
+                return (
+                  <li key={d.id} className="border-b border-line last:border-0">
+                    <button type="button" onClick={() => navigate(d.to)} className="group flex w-full items-center gap-3 py-2.5 text-start">
+                      <Icon size={19} style={{ color: d.color }} className="shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-ink group-hover:text-accent-text">{d.label}</span>
+                        <span className="block truncate text-xs text-ink-3">{d.sub}</span>
+                      </span>
+                      <span className="num text-md text-ink">{d.value}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section aria-labelledby="snapshot" className="mt-8">
+            <h2 id="snapshot" className="mb-1.5 text-md">Reading this page</h2>
+            <Facts
+              items={[
+                ['EHI', 'combined 0–100 health score; higher is better'],
+                ['AQI', 'air quality; higher is worse (EPA)'],
+                ['WQI', 'water quality; higher is better'],
+                ['Freshness', 'the "Updated" time in the header is the last reading'],
+              ]}
+            />
+          </section>
+
+          <ComplianceWindBrief noRealData={noRealData} />
+
+          {(backendHealth || backendHealthFailed) && (
+            <section aria-labelledby="health" className="mt-8">
+              <h2 id="health" className="mb-1.5 flex items-center gap-2 text-md">
+                <Server size={14} className="text-ink-3" /> System health
+              </h2>
+              {backendHealth ? (
+                <Facts
+                  items={[
+                    ['Backend', <span key="b" className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${backendHealth.status === 'ok' ? 'bg-accent-text' : 'bg-alert'}`} />v3.1.0</span>],
+                    ['MQTT', <span key="m" className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${mqttConnected ? 'bg-accent-text' : 'bg-[var(--ds-amber)]'}`} />{mqttConnected ? 'Connected' : 'Disconnected'}</span>],
+                    ['Database', <span key="d" className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${backendHealth.db.startsWith('ok') ? 'bg-accent-text' : 'bg-[var(--ds-amber)]'}`} />{backendHealth.db}</span>],
+                    ['Uptime', `${Math.floor(backendHealth.uptime / 60)}m`],
+                    ['Active sensors', Object.keys(data.physical).length],
+                  ]}
+                />
+              ) : (
+                <p className="text-xs text-[var(--ds-amber)]">
+                  System health unavailable — the backend did not return a valid health response. Other panels are unaffected.
+                </p>
+              )}
+            </section>
           )}
-        </Card>
-      )}
 
-      {/* Live Physical Sensors — 3 cols mobile, 5 cols md, 7 cols lg */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <SectionTitle className="flex items-center gap-2 !mb-0">
-            <Wind size={16} className="text-[var(--cyan)]" /> {t('dashboard.section.livePhysicalSensors')}
-            <LiveBadge on={isLive && mqttConnected} label={isLive && mqttConnected ? 'STREAMING' : 'STATIC'} />
-          </SectionTitle>
-        </div>
-        <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-1.5 md:gap-2 grid-entrance">
-          {Object.entries(data.physical).map(([key, value]) => {
-            const meta = SENSOR_TYPES[key as keyof typeof SENSOR_TYPES];
-            return (
-              <Card key={key} hover={false} className="text-center py-3 md:py-4 px-2 md:px-3">
-                <div className="text-[9px] md:text-[10px] uppercase tracking-wider text-[var(--text-disabled)] mb-1">{meta?.name ?? key}</div>
-                <div className="text-base md:text-xl font-bold tabular-nums text-[var(--text-primary)]">{fmt(value)}<span className="text-[10px] md:text-xs font-normal text-[var(--text-disabled)] ml-0.5">{meta?.unit ?? ''}</span></div>
-              </Card>
-            );
-          })}
-        </div>
-        {isLive && !hasRealData && (
-          <div className="mt-3 p-3 rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] text-center text-[var(--text-tertiary)] text-xs">
-            {selectedDevice
-              ? <>Viewing <span className="text-[var(--emerald)]">{selectedDevice.name}</span> — waiting for data.</>
-              : <>No device data. Connect one from <span className="text-[var(--emerald)]">Connect Device</span>.</>}
+          <section aria-labelledby="physical" className="mt-8">
+            <h2 id="physical" className="mb-1.5 flex items-center gap-2 text-md">
+              {t('dashboard.section.livePhysicalSensors')}
+              <LiveBadge on={isLive && mqttConnected} label={isLive && mqttConnected ? 'STREAMING' : 'STATIC'} />
+            </h2>
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-line bg-line sm:grid-cols-3 xl:grid-cols-2">
+              {Object.entries(data.physical).map(([key, value]) => {
+                const meta = SENSOR_TYPES[key as keyof typeof SENSOR_TYPES];
+                return (
+                  <div key={key} className="bg-bg px-3 py-2.5">
+                    <div className="truncate text-[10px] uppercase tracking-wider text-ink-3">{meta?.name ?? key}</div>
+                    <div className="mt-0.5 truncate text-base font-semibold tabular-nums text-ink">
+                      {fmt(value)}<span className="ms-0.5 text-[10px] font-normal text-ink-3">{meta?.unit ?? ''}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {isLive && !hasRealData && (
+              <div className="mt-3 rounded-[8px] border border-dashed border-line-2 p-3 text-center text-xs text-ink-3">
+                {selectedDevice
+                  ? <>Viewing <span className="text-accent-text">{selectedDevice.name}</span> — waiting for data.</>
+                  : <>No device data. Connect one from <span className="text-accent-text">Connect Device</span>.</>}
+              </div>
+            )}
+          </section>
+
+          <div className="mt-8 flex items-center gap-3 border-t border-line pt-3 text-xs text-ink-3">
+            <Users size={13} />
+            <span className="min-w-0 flex-1 truncate">{connectedDevices.length} registered · {connectedCount} online</span>
+            <button type="button" onClick={() => navigate('/devices')} className="link">Devices</button>
           </div>
-        )}
+        </aside>
       </div>
     </div>
   );

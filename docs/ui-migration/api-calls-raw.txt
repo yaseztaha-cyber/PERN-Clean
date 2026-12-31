@@ -1,0 +1,36 @@
+﻿Agriculture.tsx: getAgriSourceHealth, getAgriForecast, put, post, delete, fetch:/api/wapor/mapsets, fetch:/api/wapor/mapsets, fetch:/api/field-sensors/devices
+AI.tsx: get, getSensorReadings, predictMaintenance, getAIStats
+Alerts.tsx: getAlertHistory, getAlertStats, getAlertRules, acknowledgeAlertHistory, createAlertRule, deleteAlertRule, downloadCSV, exportAlertsCSV, getThresholds, saveThreshold
+Analytics.tsx: getEHIHistory, get, downloadCSV, exportReadingsCSV
+Automation.tsx: getAutomationRules, deleteAutomationRule, createAutomationRule
+BenchmarkResults.tsx: listPublishedBenchmarks, getPublishedBenchmark
+Chatbot.tsx: getConversations, getConversationMessages, deleteConversation, updateConversationTitle, fetch:/api/chatbot/stream
+Compliance.tsx: getSensorReadings, get, downloadCSV, exportReadingsCSV
+Dashboard.tsx: get, downloadCSV, exportReadingsCSV, exportAlertsCSV, getHealth
+DataSources.tsx: post
+DeviceConnection.tsx: getLiveStatus, getDeviceHealth, sendActuatorCommand, issueDeviceApiKey, revokeDeviceApiKey, getDeviceConfig, sendDeviceConfig, pushOta
+DeviceDetail.tsx: getDevice, getDeviceReadings, getDeviceHealthStatus, updateDevice, deleteDevice, updateDeviceStatus
+DeviceHealthDashboard.tsx: getDevices, getDeviceHealth, getDeviceHealthHistory, getSensorReadings
+DeviceLifecycle.tsx: getDevices, getDeviceReadings
+Devices.tsx: getDevices, saveDevice, deleteDevice
+Firmware.tsx: getDevices, getFirmwareVersions, updateDeviceFirmware, createFirmwareVersion, deleteFirmwareVersion
+GlobalSensorsV3.tsx: getDevicesfetch:/api/v3/virtual-sensors fetch:/api/v3/virtual-sensors/coverage fetch:/api/v3/virtual-sensors fetch:/api/v3/virtual-sensors/schedule
+History.tsx: getEHIHistory
+Knowledge.tsx: chat
+Map.tsx: getDeviceLocations, get, saveDeviceLocation
+NotificationsCenter.tsx: getNotificationStatus, getNotificationLog, getNotificationPreferences, sendTestNotification, saveNotificationPreferences, deleteNotificationPreference
+Predictions.tsx: getEHIHistory, getDemoReadings, seedDemoData, getDeviceCalibration, getDeviceReadings, pernForecast
+RealSensorMap.tsx: getDeviceLocations
+Reports.tsx: get, downloadCSV, exportReadingsCSV, exportAlertsCSV
+Research.tsx: getSensorReadings, downloadCSV, exportReadingsCSV
+ResearchWorkbench.tsx: assessDataQuality, assessSensorHealth, listExperiments, listModels, listDatasets, listBenchmarks, getBenchmark, createExperiment, executeExperiment, reproduceExperiment, runBenchmark, promoteModel
+RuleGenerator.tsx: post
+SecurityAudit.tsx: getAuditLogs, getSecurityStatus
+SensorCalibration.tsx: getDevices, getDeviceCalibration, saveDeviceCalibration
+Settings.tsx: getHealth
+Showcase.tsx: getDevices, getSensorReadings, getAlertStats, getHealth
+Support.tsx: post
+TrustDashboard.tsx: fetch:/api/v3/trust/scores, fetch:/api/v3/trust/anomalies, fetch:/api/v3/trust/recalibrate
+VirtualSensors.tsx: getSensorReadings
+Vulnerable.tsx: getSensorReadings
+Weather.tsx: get

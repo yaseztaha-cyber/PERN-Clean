@@ -5,6 +5,7 @@
 
 const fetch = require('node-fetch');
 const logger = require('../utils/logger');
+const interpretation = require('./environmental-interpretation');
 const { ehiCategory } = require('../lib/ehi-category');
 const aiProvider = require('./ai-provider');
 const MODEL = aiProvider.model;
@@ -32,6 +33,37 @@ async function retryFetch(url, options, retries = 3, baseDelay = 1000) {
 
 const conversationMemory = require('./conversation-memory');
 
+// Every number an answer may quote: values actually present in the supplied
+// context (flat readings, live stats/anomalies/statuses, compliance,
+// persisted external evidence, virtual sensors). Mirrors the copilot guard
+// in ai-copilot.js so the chatbot path is held to the same standard.
+function allowedNumbersForContext(context) {
+  const out = [];
+  const push = (v) => { const n = Number(v); if (Number.isFinite(n)) out.push(n); };
+  const ctx = context || {};
+  ['pm25', 'ph', 'temperature', 'humidity', 'co2', 'tds', 'dO', 'ehi', 'activeRules', 'connectedDevices']
+    .forEach((k) => push(ctx[k]));
+  (ctx.virtualSensors || []).forEach((v) => { push(v.value); push(v.confidence); });
+  const live = ctx.live || {};
+  push(live.healthScore); push(live.deviceCount); push(live.readingCount);
+  (live.stats || []).forEach((s) => { push(s.avg); push(s.min); push(s.max); push(s.latest); push(s.slope); push(s.r2); });
+  (live.anomalies || []).forEach((a) => { push(a.value); push(a.zScore); });
+  (live.statuses || []).forEach((s) => push(s.value));
+  (live.alerts || []).forEach((a) => push(a.value));
+  const exceedances = live.compliance?.exceedances || ctx.compliance?.exceedances || [];
+  exceedances.forEach((e) => { push(e.value); push(e.limit); push(e.exceeded_by); });
+  push(exceedances.length);
+  (live.externalEvidence || []).forEach((e) => (e.parameters || []).forEach((p) => push(p.value)));
+  push((live.stats || []).length); push((live.anomalies || []).length);
+  push((live.statuses || []).length); push((live.externalEvidence || []).length);
+  if (ctx.ehi != null || live.healthScore != null) out.push(100);
+  return out;
+}
+
+function unbackedNumbersInAnswer(answer, context) {
+  return interpretation.unbackedNumbers(String(answer || ''), allowedNumbersForContext(context));
+}
+
 class AIService {
   constructor() {
     this.model = MODEL;
@@ -55,6 +87,20 @@ class AIService {
    * Build rich system prompt with full environmental context
    */
   buildSystemPrompt(context) {
+    const externalEvidence = Array.isArray(context?.live?.externalEvidence) ? context.live.externalEvidence : [];
+    const externalBlock = externalEvidence.length
+      ? `\nPersisted multi-source evidence (provenance-labelled; NOT device sensors):
+${externalEvidence.map((e) => {
+  const params = (e.parameters || [])
+    .map((p) => `${p.name} = ${p.value}${p.unit ? ` ${p.unit}` : ''}`)
+    .join(', ');
+  const scope = e.geo_scope ? ` (${e.geo_scope})` : '';
+  const when = e.observed_date ? ` observed ${e.observed_date}` : '';
+  return `- [${e.source_class}] ${e.source}${scope}${when}: ${params}`;
+}).join('\n')}
+`
+      : '';
+
     return `You are PERN AI — an expert environmental intelligence analyst.
 
 === CURRENT ENVIRONMENTAL STATE ===
@@ -77,11 +123,12 @@ Automation & Devices:
 - Active Rules: ${context.activeRules || 0}
 - Running Actuators: ${context.actuatorsRunning || 'None'}
 - Connected Devices: ${context.connectedDevices || 'N/A'}
-
+${externalBlock}
 === INSTRUCTIONS ===
 - Be concise, professional, and data-driven.
 - Always reference current numbers when relevant.
 - Ground every claim in the data above. Never invent measurements, forecasts, events, devices, timestamps or standards that are not provided.
+- Distinguish evidence classes: physical observation, satellite-derived, regional model, external forecast, internal prediction, virtual-sensor estimate, deterministic calculation, AI interpretation. They are not interchangeable; never present a forecast, model output or estimate as a measurement.
 - If the provided data is missing or insufficient to answer, say so plainly ("insufficient data") instead of estimating or guessing.
 - If data is missing or uncertain, clearly state it.
 - You can suggest automation rules or device actions.
@@ -193,6 +240,21 @@ Automation & Devices:
         }
       }
 
+      // Evidence guard: a prompt instruction alone is not enforcement. The
+      // reply is accepted only when every number it quotes already exists
+      // in the supplied context; otherwise it is withheld and replaced by
+      // an explicit insufficient-data refusal (never a guessed answer).
+      let llmRejected = false;
+      let unbacked = [];
+      if (reply) {
+        unbacked = unbackedNumbersInAnswer(reply, context);
+        if (unbacked.length) {
+          llmRejected = true;
+          logger.warn('[AI Service] withheld answer quoting numbers absent from context', { unbacked });
+          reply = 'I cannot answer that from the available evidence. The generated answer quoted numbers that are not present in the supplied data, so it was withheld (insufficient data). Ask about current readings, trends, anomalies or compliance over the loaded window, or extend the data window.';
+        }
+      }
+
       try {
         await this.addMessage(sessionId, 'user', message);
         await this.addMessage(sessionId, 'assistant', reply);
@@ -204,7 +266,8 @@ Automation & Devices:
         response: reply,
         model: this.model,
         conversationLength: history.length + 2,
-        toolUsed: !!choice.message?.tool_calls
+        toolUsed: !!choice.message?.tool_calls,
+        ...(llmRejected ? { llm_rejected: true, unbacked_numbers: unbacked } : {}),
       };
 
     } catch (error) {
@@ -340,3 +403,6 @@ Automation & Devices:
 }
 
 module.exports = new AIService();
+// Exposed for tests / reuse of the evidence guard.
+module.exports.allowedNumbersForContext = allowedNumbersForContext;
+module.exports.unbackedNumbersInAnswer = unbackedNumbersInAnswer;

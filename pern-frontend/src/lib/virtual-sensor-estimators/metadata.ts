@@ -40,7 +40,7 @@ export const ESTIMATOR_METADATA: EstimatorMeta[] = [
     description: 'Temperature at which air becomes saturated (Magnus formula)', typicalRange: [-40, 50],
     requiredInputs: ['tmp', 'hum'], citation: 'Alduchov & Eskridge (1996)', rSquared: 0.97 },
   { id: 'vhi', name: 'Heat Index', unit: '°C', tier: 1, category: 'thermal',
-    description: 'Apparent temperature from Rothfusz regression', typicalRange: [20, 60],
+    description: 'Apparent temperature from Rothfusz regression; below 80°F HI equals air temperature (NWS rule, no null below 20°C — P11-W1 parity with backend)', typicalRange: [20, 60],
     requiredInputs: ['tmp', 'hum'], citation: 'NOAA NWS Rothfusz (1990)', rSquared: 0.95 },
   { id: 'vvpd', name: 'Vapor Pressure Deficit', unit: 'kPa', tier: 1, category: 'agricultural',
     description: 'Drying power of air (FAO Penman-Monteith)', typicalRange: [0, 6],

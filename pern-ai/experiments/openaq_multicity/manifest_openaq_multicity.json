@@ -1,0 +1,53 @@
+{
+  "dataset_id": "openaq_multicity_pm25",
+  "path": "experiments\\openaq_multicity\\openaq_multicity_frame.csv",
+  "sha256": "f64c95df0f2bb05faabdbc4046bcb5b7473e464a7a68e53eb13bd199562fee5a",
+  "rows": 175,
+  "target": "target",
+  "source": "OpenAQ v3 sensor measurements (fetch_openaq_multicity.py)",
+  "provenance": "external_observation",
+  "units": {
+    "target": "ug/m3"
+  },
+  "columns": [
+    "ts",
+    "latitude",
+    "longitude",
+    "target",
+    "city"
+  ],
+  "stats": {
+    "rows": 175,
+    "columns": [
+      "ts",
+      "latitude",
+      "longitude",
+      "target",
+      "city"
+    ],
+    "target_missing": 0,
+    "target_missing_frac": 0.0,
+    "target_sentinel_count": 0,
+    "target_stats": {
+      "min": 4.32,
+      "max": 196.98,
+      "mean": 42.77274285714286,
+      "std": 31.911264692465227
+    },
+    "ts_min": "2023-05-07 00:00:00",
+    "ts_max": "2023-11-06 00:00:00",
+    "n_sites": 3,
+    "duplicated_site_ts": 0,
+    "rows_per_site": {
+      "min": 43,
+      "max": 87
+    },
+    "median_gap_days": 1.0,
+    "max_gap_days": 7.0,
+    "mean_daily_coverage_frac": 0.9233,
+    "missing_frac": {}
+  },
+  "notes": "daily PM2.5 per station; no weather covariates; duplicated station labels collapsed to one city_primary (42 duplicate rows dropped)",
+  "created_at": "2026-12-23T18:40:41.380516+00:00",
+  "record_id": "openaq_multicity_pm25@f64c95df0f2b"
+}

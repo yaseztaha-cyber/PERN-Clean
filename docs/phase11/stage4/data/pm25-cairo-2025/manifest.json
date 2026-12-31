@@ -1,0 +1,65 @@
+{
+  "dataset_id": "pm25-cairo-2025-v1",
+  "model_id": "pm25-cairo-temporal-bias-study",
+  "generated_at": "2026-12-30T22:25:20.327137+00:00",
+  "geographic_scope": "Egypt / Greater Cairo (single station)",
+  "station_count": 1,
+  "location_count": 1,
+  "stations": [
+    {
+      "station_id": "1621200",
+      "name": "Cairo",
+      "lat": 30.04147,
+      "lon": 31.23289,
+      "provider": "OpenAQ/AirNow",
+      "quality_class": "A"
+    }
+  ],
+  "raw_observation_count": 717,
+  "eligible_sample_count": 717,
+  "excluded_sample_count": 0,
+  "quality_criteria": "Class-A government monitor; hourly; finite PM2.5; exact-hour predictor match",
+  "feature_schema": [
+    "pm2_5",
+    "pm10",
+    "nitrogen_dioxide",
+    "ozone",
+    "carbon_monoxide",
+    "sulphur_dioxide",
+    "temperature_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "wind_speed_10m",
+    "wind_direction_10m",
+    "wind_u",
+    "wind_v",
+    "hour_sin",
+    "hour_cos",
+    "doy_sin",
+    "doy_cos"
+  ],
+  "target": {
+    "variable": "pm25",
+    "unit": "ug/m3",
+    "averaging": "1h"
+  },
+  "temporal_alignment": "label hour == Open-Meteo hour (UTC); no future predictors",
+  "spatial_alignment": "predictor grid cell at 30.04147,31.23289 (~4-6 km); station-grid distance small but grid is not a station",
+  "holdout_definition": "chronological first 70% train / last 30% test; no shuffle",
+  "sources": [
+    "OpenAQ AirNow station 1621200",
+    "Open-Meteo Air Quality (CAMS)",
+    "Open-Meteo Archive (ECMWF IFS family)"
+  ],
+  "files": {
+    "labels.jsonl": "2157e32e8f9388170274a19136757bd16bbb8b3d3e099a42293df16fe14e28fc",
+    "predictors.json": "ad651bdc2ee66cf493f0ee33d52c6dee9a37708f6b2c784886dbcafc4383a124",
+    "pairs.jsonl": "732474971bfe4c2f3db3e7ae9a315a1c87cc79f2aac02677da25e90e158e64aa"
+  },
+  "limitations": [
+    "One station: no spatial generalization claim.",
+    "CAMS grid product is both baseline and predictor source; correction is local temporal bias only.",
+    "Feb-Mar 2025 window only; seasonal transfer untested.",
+    "No independent sensor co-location QA beyond provider metadata."
+  ]
+}

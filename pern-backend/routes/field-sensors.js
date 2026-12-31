@@ -9,8 +9,39 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { resolveOrgScope } = require('../middleware/tenant');
 
 const ASSIGN_TTL_MS = 60000;
+
+// Tenant helpers: req.orgId is resolved server-side by middleware/tenant.js.
+// Admin and the loopback demo identity may operate across organizations.
+// Without a tenant context (unit tests) the historical behavior is kept.
+function isGlobalTenant(req) {
+  return resolveOrgScope(req).maySelectOrg;
+}
+
+function readScopeOrg(req) {
+  if (!req.orgId) return null;
+  return isGlobalTenant(req) ? null : req.orgId;
+}
+
+// True when the row behind `id` exists and belongs to another organization.
+// Unknown ids are left to the route's own queries (empty result / 404), which
+// keeps the endpoints honest without inventing rows.
+async function crossTenant(queryable, sql, id, column, req) {
+  if (!req.orgId || isGlobalTenant(req)) return false;
+  const { rows } = await queryable.query(sql, [id]);
+  if (rows.length === 0) return false;
+  return (rows[0][column] || 'default') !== req.orgId;
+}
+
+function fieldCrossTenant(req, fieldId, queryable = db.pool) {
+  return crossTenant(queryable, 'SELECT owner_org FROM agri_fields WHERE id = $1', fieldId, 'owner_org', req);
+}
+
+function deviceCrossTenant(req, deviceId, queryable = db.pool) {
+  return crossTenant(queryable, 'SELECT organization_id FROM devices WHERE id = $1', deviceId, 'organization_id', req);
+}
 
 function computeHealth(lastSeen, expectedIntervalS) {
   if (!lastSeen) return 'never_seen';
@@ -28,7 +59,10 @@ function computeHealth(lastSeen, expectedIntervalS) {
 router.get('/devices', async (req, res) => {
   try {
     const { rows } = await db.pool.query(
-      `SELECT id, name, type, region, status, last_seen FROM devices ORDER BY name`
+      `SELECT id, name, type, region, status, last_seen FROM devices
+        WHERE ($1::text IS NULL OR organization_id = $1)
+        ORDER BY name`,
+      [readScopeOrg(req)]
     );
     res.json(rows.map((d) => ({
       id: d.id, name: d.name, type: d.type, region: d.region,
@@ -46,6 +80,9 @@ router.get('/devices', async (req, res) => {
  */
 router.get('/fields/:fieldId/devices', async (req, res) => {
   try {
+    if (await fieldCrossTenant(req, req.params.fieldId)) {
+      return res.status(404).json({ error: 'Field not found' });
+    }
     const { rows } = await db.pool.query(
       `SELECT a.id, a.device_id, a.assigned_at, a.installation_notes, a.latitude, a.longitude,
               d.name, d.type, d.status, d.last_seen
@@ -76,11 +113,21 @@ router.post('/fields/:fieldId/devices/:deviceId/assign', async (req, res) => {
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
-    // Verify field and device exist
-    const field = await client.query('SELECT id FROM agri_fields WHERE id = $1', [fieldId]);
+    // Verify field and device exist and belong to the caller's organization
+    // (admins/demo may operate across orgs; no tenant context keeps the
+    // historical open behavior for unit tests).
+    const field = await client.query('SELECT id, owner_org FROM agri_fields WHERE id = $1', [fieldId]);
     if (field.rows.length === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Field not found' }); }
-    const dev = await client.query('SELECT id FROM devices WHERE id = $1', [deviceId]);
+    if (req.orgId && !isGlobalTenant(req) && (field.rows[0].owner_org || 'default') !== req.orgId) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Field not found' });
+    }
+    const dev = await client.query('SELECT id, organization_id FROM devices WHERE id = $1', [deviceId]);
     if (dev.rows.length === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Device not found' }); }
+    if (req.orgId && !isGlobalTenant(req) && (dev.rows[0].organization_id || 'default') !== req.orgId) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Device not found' });
+    }
     // Close any active assignment for this device (reassignment)
     await client.query(
       `UPDATE agri_field_sensor_assignments SET status = 'reassigned', unassigned_at = NOW(), updated_at = NOW()
@@ -108,6 +155,9 @@ router.post('/fields/:fieldId/devices/:deviceId/assign', async (req, res) => {
  */
 router.post('/fields/:fieldId/devices/:deviceId/unassign', async (req, res) => {
   try {
+    if (await fieldCrossTenant(req, req.params.fieldId)) {
+      return res.status(404).json({ error: 'Field not found' });
+    }
     const result = await db.pool.query(
       `UPDATE agri_field_sensor_assignments SET status = 'unassigned', unassigned_at = NOW(), updated_at = NOW()
        WHERE field_id = $1 AND device_id = $2 AND status = 'active' RETURNING *`,
@@ -126,6 +176,9 @@ router.post('/fields/:fieldId/devices/:deviceId/unassign', async (req, res) => {
  */
 router.get('/devices/:deviceId/assignments', async (req, res) => {
   try {
+    if (await deviceCrossTenant(req, req.params.deviceId)) {
+      return res.status(404).json({ error: 'Device not found' });
+    }
     const { rows } = await db.pool.query(
       `SELECT * FROM agri_field_sensor_assignments WHERE device_id = $1 ORDER BY assigned_at DESC`,
       [req.params.deviceId]
@@ -146,6 +199,9 @@ router.get('/devices/:deviceId/readings', async (req, res) => {
     id: r.id, deviceId: r.device_id, sensors: r.sensors, recordedAt: r[recordedAtKey],
   });
   try {
+    if (await deviceCrossTenant(req, req.params.deviceId)) {
+      return res.status(404).json({ error: 'Device not found' });
+    }
     const { rows } = await db.pool.query(
       `SELECT id, device_id, sensors, recorded_at FROM device_readings
        WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT $2`,
@@ -176,6 +232,9 @@ router.get('/devices/:deviceId/readings', async (req, res) => {
  */
 router.get('/fields/:fieldId/readings', async (req, res) => {
   try {
+    if (await fieldCrossTenant(req, req.params.fieldId)) {
+      return res.status(404).json({ error: 'Field not found' });
+    }
     const { rows } = await db.pool.query(
       `SELECT a.device_id, d.name, d.type, d.last_seen,
               dr.sensors AS latest_sensors, dr.recorded_at AS latest_recorded_at

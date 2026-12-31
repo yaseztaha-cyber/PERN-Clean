@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { PageHeader, Card, StatCard, SectionTitle, Btn, Pill } from '../components/ui';
+import { Btn, Pill } from '../components/ui';
+import { PageBar, Section, Panel, Facts, EmptyNote, Tag } from '../components/page-kit';
 import { useI18n } from '../lib/i18n';
 import { Globe, Satellite, MapPin, RefreshCw, Activity } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
@@ -49,7 +50,7 @@ function MapBoundsUpdater({ sensors }: { sensors: VirtualSensor[] }) {
   return null;
 }
 
-export default function GlobalSensorsV3() {
+export default function GlobalSensorsV3({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useI18n();
   const [sensors, setSensors] = useState<VirtualSensor[]>([]);
   const [coverage, setCoverage] = useState<CoverageData | null>(null);
@@ -151,26 +152,33 @@ export default function GlobalSensorsV3() {
   }, [sensors]);
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={t('globalSensors.title', 'Global Satellite Sensors (v3)')}
-        subtitle={coverage ? `${coverage.resolution} · ${t('globalSensors.parametersSuffix', '{count} parameters', { count: coverage.parameters.length })}` : t('globalSensors.subtitle.simulated', 'Sentinel-5P simulated data')}
-        right={<div className="flex flex-wrap items-center gap-2">
-          <Btn variant="ghost" size="sm" loading={refreshing} onClick={() => loadData(true)}>
-            <RefreshCw size={14} />
-          </Btn>
-          <Btn variant={dropPinMode ? 'primary' : 'ghost'} size="sm" onClick={() => setDropPinMode(p => !p)}>
-            <MapPin size={14} /> {dropPinMode ? t('globalSensors.cancelPin', 'Cancel Pin') : t('globalSensors.dropPin', 'Drop Pin')}
-          </Btn>
-          <Btn variant="ghost" size="sm" onClick={handleScan}>
-            {t('globalSensors.scanRegion', 'Scan Region')}
-          </Btn>
-        </div>}
-      />
+    <div className="mx-auto max-w-[1400px]">
+      {!embedded && (
+        <PageBar
+          eyebrow="Monitoring"
+          title={t('globalSensors.title', 'Global Satellite Sensors (v3)')}
+          context={
+            <>
+              <span>{coverage ? `${coverage.resolution} · ${t('globalSensors.parametersSuffix', '{count} parameters', { count: coverage.parameters.length })}` : t('globalSensors.subtitle.simulated', 'Sentinel-5P simulated data')}</span>
+              <span aria-hidden>·</span>
+              <span className="num">{sensors.length} sensors</span>
+            </>
+          }
+          actions={
+            <>
+              <Btn variant="ghost" size="sm" loading={refreshing} onClick={() => loadData(true)} aria-label="Refresh"><RefreshCw size={14} /></Btn>
+              <Btn variant={dropPinMode ? 'primary' : 'ghost'} size="sm" onClick={() => setDropPinMode(p => !p)}>
+                <MapPin size={14} /> {dropPinMode ? t('globalSensors.cancelPin', 'Cancel Pin') : t('globalSensors.dropPin', 'Drop Pin')}
+              </Btn>
+              <Btn variant="ghost" size="sm" onClick={handleScan}>{t('globalSensors.scanRegion', 'Scan Region')}</Btn>
+            </>
+          }
+        />
+      )}
 
-      <div className="h-[500px] rounded-2xl overflow-hidden border border-white/10">
+      <div className="relative mt-4 h-[500px] overflow-hidden rounded-[8px] border border-[var(--border)]">
         {loading ? (
-          <div className="h-full flex items-center justify-center bg-slate-900 text-slate-400">
+          <div className="flex h-full items-center justify-center bg-[var(--bg-1)] text-sm text-[var(--text-tertiary)]">
             {t('globalSensors.loading', 'Loading satellite sensor data...')}
           </div>
         ) : (
@@ -204,131 +212,131 @@ export default function GlobalSensorsV3() {
             ))}
           </MapContainer>
         )}
+        {dropPinMode && (
+          <div className="absolute inset-x-3 bottom-3 z-[900] rounded-[6px] border border-[var(--emerald-glow)] bg-[var(--emerald-dim)] px-4 py-2 text-center text-sm text-[var(--emerald)]">
+            {t('globalSensors.dropPinHint', 'Click anywhere on the map to create a virtual satellite sensor at that location')}
+          </div>
+        )}
       </div>
-
-      {dropPinMode && (
-        <div className="px-4 py-2 bg-[var(--emerald)]/10 text-[var(--emerald)] rounded-xl text-sm text-center border border-[var(--emerald)]/20">
-          {t('globalSensors.dropPinHint', 'Click anywhere on the map to create a virtual satellite sensor at that location')}
-        </div>
-      )}
 
       {!loading && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatCard label={t('globalSensors.stat.virtualSensors', 'Virtual Sensors')} value={sensors.length} accent="emerald" icon={<Globe size={18} />} />
-            <StatCard label={t('globalSensors.stat.resolution', 'Resolution')} value={coverage?.resolution?.split(' ')[0] || t('globalSensorsV3.na', 'N/A')} unit="deg" accent="cyan" icon={<Satellite size={18} />} />
-            <StatCard label={t('globalSensors.stat.parameters', 'Parameters')} value={totalParams.size} accent="violet" icon={<Activity size={18} />} />
-            <StatCard label={t('globalSensors.stat.lastScan', 'Last Scan')} value={coverage?.last_scan ? new Date(coverage.last_scan).toLocaleTimeString() : '—'} accent="blue" icon={<RefreshCw size={18} />} />
-          </div>
+          <Facts className="mt-6" items={[
+            [<span key="a" className="inline-flex items-center gap-1.5"><Globe size={13} />{t('globalSensors.stat.virtualSensors', 'Virtual Sensors')}</span>, sensors.length],
+            [<span key="b" className="inline-flex items-center gap-1.5"><Satellite size={13} />{t('globalSensors.stat.resolution', 'Resolution')}</span>, `${coverage?.resolution?.split(' ')[0] || t('globalSensorsV3.na', 'N/A')} deg`],
+            [<span key="c" className="inline-flex items-center gap-1.5"><Activity size={13} />{t('globalSensors.stat.parameters', 'Parameters')}</span>, totalParams.size],
+            [<span key="d" className="inline-flex items-center gap-1.5"><RefreshCw size={13} />{t('globalSensors.stat.lastScan', 'Last Scan')}</span>, coverage?.last_scan ? new Date(coverage.last_scan).toLocaleTimeString() : '—'],
+          ]} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <Card className="p-4">
-              <SectionTitle>{t('globalSensors.section.parameterAvailability', 'Parameter Availability')}</SectionTitle>
-              {paramAvailData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={180}>
-                  <BarChart data={paramAvailData}>
-                    <ChartGrid />
-                    <XAxis dataKey="name" tick={CHART_TICK} axisLine={false} tickLine={false} />
-                    <YAxis hide />
-                    <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--surface-hover)' }} />
-                    <Bar dataKey="count" name={t('globalSensors.chart.count', 'Count')} radius={[4, 4, 0, 0]}>
-                      {paramAvailData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <p className="text-sm text-slate-500 text-center py-8">{t('globalSensors.noParameterData', 'No parameter data')}</p>
-              )}
-            </Card>
-
-            <Card className="p-4">
-              <SectionTitle>{t('globalSensors.section.sourceDistribution', 'Source Distribution')}</SectionTitle>
-              {sourceDist.length > 0 ? (
-                <div className="flex items-center gap-4 mt-2">
-                  <ResponsiveContainer width={120} height={120}>
-                    <PieChart>
-                      <Pie data={sourceDist} cx="50%" cy="50%" innerRadius={30} outerRadius={55} dataKey="value" paddingAngle={2}>
-                        {sourceDist.map((_, i) => <Cell key={i} fill={_.color} />)}
-                      </Pie>
-                      <Tooltip content={<ChartTooltip />} />
-                    </PieChart>
+          <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-3">
+            <Section title={t('globalSensors.section.parameterAvailability', 'Parameter Availability')}>
+              <Panel className="pt-4">
+                {paramAvailData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={180}>
+                    <BarChart data={paramAvailData}>
+                      <ChartGrid />
+                      <XAxis dataKey="name" tick={CHART_TICK} axisLine={false} tickLine={false} />
+                      <YAxis hide />
+                      <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--surface-hover)' }} />
+                      <Bar dataKey="count" name={t('globalSensors.chart.count', 'Count')} radius={[4, 4, 0, 0]}>
+                        {paramAvailData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                      </Bar>
+                    </BarChart>
                   </ResponsiveContainer>
-                  <div className="space-y-1.5 text-xs">
-                    {sourceDist.map(d => (
-                      <div key={d.name} className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d.color }} />
-                        <span className="text-slate-400 capitalize">{d.name}</span>
-                        <span className="font-medium">{d.value}</span>
+                ) : (
+                  <p className="py-8 text-center text-sm text-[var(--text-tertiary)]">{t('globalSensors.noParameterData', 'No parameter data')}</p>
+                )}
+              </Panel>
+            </Section>
+
+            <Section title={t('globalSensors.section.sourceDistribution', 'Source Distribution')}>
+              <Panel>
+                {sourceDist.length > 0 ? (
+                  <div className="flex items-center gap-4">
+                    <ResponsiveContainer width={120} height={120}>
+                      <PieChart>
+                        <Pie data={sourceDist} cx="50%" cy="50%" innerRadius={30} outerRadius={55} dataKey="value" paddingAngle={2}>
+                          {sourceDist.map((cell, i) => <Cell key={i} fill={cell.color} />)}
+                        </Pie>
+                        <Tooltip content={<ChartTooltip />} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="space-y-1.5 text-xs">
+                      {sourceDist.map(d => (
+                        <div key={d.name} className="flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: d.color }} />
+                          <span className="capitalize text-[var(--text-secondary)]">{d.name}</span>
+                          <span className="font-medium text-[var(--text-primary)]">{d.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="py-8 text-center text-sm text-[var(--text-tertiary)]">{t('globalSensors.noSourceData', 'No source data')}</p>
+                )}
+              </Panel>
+            </Section>
+
+            <Section title={t('globalSensors.section.parameterCoverage', 'Parameter Coverage')}>
+              <Panel>
+                {paramCoverage.length > 0 && sensors.length > 0 ? (
+                  <div className="space-y-3">
+                    {paramCoverage.map(p => (
+                      <div key={p.key}>
+                        <div className="mb-1 flex items-center justify-between text-xs">
+                          <span className="font-medium" style={{ color: p.color }}>{paramLabel(p)}</span>
+                          <span className="text-[var(--text-tertiary)]">{p.count}/{sensors.length} · {p.percent}%</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
+                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${p.percent}%`, backgroundColor: p.color }} />
+                        </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-500 text-center py-8">{t('globalSensors.noSourceData', 'No source data')}</p>
-              )}
-            </Card>
-
-            <Card className="p-4">
-              <SectionTitle>{t('globalSensors.section.parameterCoverage', 'Parameter Coverage')}</SectionTitle>
-              {paramCoverage.length > 0 && sensors.length > 0 ? (
-                <div className="space-y-3 mt-1">
-                  {paramCoverage.map(p => (
-                    <div key={p.key}>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-medium" style={{ color: p.color }}>{paramLabel(p)}</span>
-                        <span className="text-slate-400">{p.count}/{sensors.length} · {p.percent}%</span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-                        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${p.percent}%`, backgroundColor: p.color }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-slate-500 text-center py-8">{t('globalSensors.noCoverageData', 'No coverage data')}</p>
-              )}
-            </Card>
+                ) : (
+                  <p className="py-8 text-center text-sm text-[var(--text-tertiary)]">{t('globalSensors.noCoverageData', 'No coverage data')}</p>
+                )}
+              </Panel>
+            </Section>
           </div>
 
-          <Card className="p-4">
-            <SectionTitle>{t('globalSensors.section.satelliteVirtualSensors', 'Satellite Virtual Sensors')}</SectionTitle>
-            <div className="mt-3 space-y-2">
-              {sensors.length === 0 ? (
-                <p className="text-sm text-slate-500 text-center py-8">
-                  {t('globalSensors.empty', 'No virtual sensors yet. Click "{dropPin}" to add one, or "{scanRegion}" to auto-generate a grid.', {
-                    dropPin: t('globalSensors.dropPin', 'Drop Pin'),
-                    scanRegion: t('globalSensors.scanRegion', 'Scan Region'),
-                  })}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {sensors.map(s => (
-                    <div key={s.id}
-                      className="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium truncate">{s.name}</span>
-                        <Pill tone="emerald">{s.source_type}</Pill>
-                      </div>
-                      <div className="text-xs text-slate-400">
-                        {Number(s.latitude).toFixed(4)}, {Number(s.longitude).toFixed(4)}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1 mt-2 text-xs">
-                        {SAT_PARAMS.filter(p => s.parameters?.includes(p.key)).slice(0, 4).map(p => (
-                          <div key={p.key} className="flex justify-between">
-                            <span className="text-slate-500">{paramLabel(p)}</span>
-                            <span className="font-mono" style={{ color: p.color }}>
-                              {getParamValue(s, p.key) ?? '—'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+          <Section title={t('globalSensors.section.satelliteVirtualSensors', 'Satellite Virtual Sensors')} desc="Every sensor with its stored parameters. Values come from the virtual-sensor service; missing parameters are shown as a dash.">
+            {sensors.length === 0 ? (
+              <EmptyNote title={t('globalSensors.emptyTitle', 'No virtual sensors yet')}>
+                {t('globalSensors.empty', 'No virtual sensors yet. Click "{dropPin}" to add one, or "{scanRegion}" to auto-generate a grid.', {
+                  dropPin: t('globalSensors.dropPin', 'Drop Pin'),
+                  scanRegion: t('globalSensors.scanRegion', 'Scan Region'),
+                })}
+              </EmptyNote>
+            ) : (
+              <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-3">
+                {sensors.map(s => (
+                  <div key={s.id} className="bg-[var(--bg-0)] p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium text-[var(--text-primary)]">{s.name}</span>
+                      <Pill tone="emerald">{s.source_type}</Pill>
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="font-mono text-xs text-[var(--text-tertiary)]">
+                      {Number(s.latitude).toFixed(4)}, {Number(s.longitude).toFixed(4)}
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-1 text-xs">
+                      {SAT_PARAMS.filter(p => s.parameters?.includes(p.key)).slice(0, 4).map(p => (
+                        <div key={p.key} className="flex justify-between">
+                          <span className="text-[var(--text-tertiary)]">{paramLabel(p)}</span>
+                          <span className="font-mono" style={{ color: p.color }}>{getParamValue(s, p.key) ?? '—'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Tag tone="accent">{sensors.length} stored</Tag>
+              <Tag>Sentinel-5P</Tag>
+              <Tag tone="amber">pin and scan write to the service</Tag>
             </div>
-          </Card>
+          </Section>
         </>
       )}
     </div>

@@ -1,0 +1,123 @@
+{
+  "study_id": "pm25-cairo-temporal-bias-study",
+  "dataset_id": "pm25-cairo-2025-v1",
+  "station_id": "1621200",
+  "scope": "single-station exploratory temporal bias correction; NOT spatial validation; NOT promoted",
+  "generated_at": "2026-12-30T22:25:03.658186+00:00",
+  "counts": {
+    "labels": 717,
+    "aligned_pairs": 717,
+    "unmatched": 0,
+    "train": 501,
+    "test": 216,
+    "train_period": [
+      "2025-02-02T00:00:00.000Z",
+      "2025-02-22T20:00:00.000Z"
+    ],
+    "test_period": [
+      "2025-02-22T21:00:00.000Z",
+      "2025-03-03T23:00:00.000Z"
+    ]
+  },
+  "baselines": {
+    "raw_cams_pm25": {
+      "mae": 16.547,
+      "rmse": 24.428,
+      "bias": -14.459,
+      "r2": -0.1487,
+      "n": 216
+    },
+    "mean_bias_corrected": {
+      "mae": 15.558,
+      "rmse": 19.887,
+      "bias": 2.803,
+      "r2": 0.2386,
+      "n": 216
+    },
+    "mean_bias_shift_ugm3": 17.263
+  },
+  "models": {
+    "ridge": {
+      "mae": 16.203,
+      "rmse": 21.169,
+      "bias": 2.687,
+      "r2": 0.1373,
+      "n": 216
+    },
+    "random_forest": {
+      "mae": 13.866,
+      "rmse": 20.604,
+      "bias": -3.342,
+      "r2": 0.1827,
+      "n": 216
+    }
+  },
+  "diagnostics": {
+    "daily_mae_raw_cams": {
+      "2025-02-22": 8.5,
+      "2025-02-23": 10.5,
+      "2025-02-24": 7.21,
+      "2025-02-25": 7.94,
+      "2025-02-26": 7.14,
+      "2025-02-27": 27.05,
+      "2025-02-28": 35.52,
+      "2025-03-01": 10.32,
+      "2025-03-02": 17.29,
+      "2025-03-03": 26.2
+    },
+    "daily_mae_rf": {
+      "2025-02-22": 11.28,
+      "2025-02-23": 10.25,
+      "2025-02-24": 9.69,
+      "2025-02-25": 9.72,
+      "2025-02-26": 7.25,
+      "2025-02-27": 20.11,
+      "2025-02-28": 25.42,
+      "2025-03-01": 11.09,
+      "2025-03-02": 13.02,
+      "2025-03-03": 18.11
+    },
+    "rf_feature_importance_top10": [
+      [
+        "pm10",
+        0.3357
+      ],
+      [
+        "wind_v",
+        0.2659
+      ],
+      [
+        "pm2_5",
+        0.0946
+      ],
+      [
+        "sulphur_dioxide",
+        0.078
+      ],
+      [
+        "hour_sin",
+        0.0492
+      ],
+      [
+        "temperature_2m",
+        0.0338
+      ],
+      [
+        "wind_direction_10m",
+        0.0273
+      ],
+      [
+        "relative_humidity_2m",
+        0.0246
+      ],
+      [
+        "wind_u",
+        0.0176
+      ],
+      [
+        "nitrogen_dioxide",
+        0.0161
+      ]
+    ]
+  }
+}

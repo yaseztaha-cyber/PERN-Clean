@@ -30,7 +30,12 @@ export function estimateDewPoint(readings: Record<string, number>): EstimatedSen
 export function estimateHeatIndex(readings: Record<string, number>): EstimatedSensor | null {
   if (readings.tmp === undefined || readings.hum === undefined) return null;
   const T = readings.tmp, RH = readings.hum;
-  if (T < 20) return null;
+  // P11-W1 parity: the former `T < 20 -> null` gate is REMOVED. Backend
+  // (derived-virtual-forecast.js vhi) applies the NWS rule at every
+  // temperature (HI = T below 80F) with no null gate; same input must give
+  // the same output on both sides. The <20C null was an eligibility gate,
+  // not part of the Rothfusz/NWS formula — it belonged nowhere once the
+  // formula itself already handles T_F < 80 below.
   const ins: EstimatorInput[] = [
     { key: 'Temperature', value: T, weight: 0.65 },
     { key: 'Humidity', value: RH, weight: 0.35 },

@@ -1275,3 +1275,923 @@ canvas.animated-background {
 /* Agriculture page: reduce space-themed decorations */
 body:has(.agriculture-page) .animated-background { display: none; }
 body:has(.agriculture-page) .aurora-backdrop { opacity: 0.3; }
+
+/* ============================================================================
+   PERN · Tidal Ink design system
+   ----------------------------------------------------------------------------
+   Migrated from the approved UI reference. Full inventory and mapping:
+   docs/ui-migration/REFERENCE_INVENTORY.md
+
+   Layering: appended after PERN's legacy stylesheet so it can re-token the
+   existing contract without rewriting 1200 lines of page-compatible CSS.
+   Tokens are namespaced --ds-*; the legacy PERN names are aliased onto them
+   in section A3. Reference component classes keep their original names;
+   the .btn family is intentionally redefined (a page-wide control migration).
+   Shell-only patterns live in section F and are prefixed .pern-.
+   ============================================================================ */
+
+/* --- A0 · Typefaces (self-hosted, copied from the approved reference) ------ */
+/* Geologica carries the interface, Spline Sans Mono identifiers and numbers,
+   IBM Plex Sans Arabic the Arabic glyphs (via unicode-range fallback). */
+@font-face {
+  font-family: "Geologica";
+  src: url("./assets/fonts/geologica.woff2") format("woff2");
+  font-weight: 250 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("./assets/fonts/spline-mono.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plex Arabic";
+  src: url("./assets/fonts/plex-arabic-400.woff2") format("woff2");
+  font-weight: 250 450;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Plex Arabic";
+  src: url("./assets/fonts/plex-arabic-600.woff2") format("woff2");
+  font-weight: 451 700;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+/* --- A1 · Tokens · dark (default) ----------------------------------------- */
+/* Tidal Ink: neutral graphite and mineral white carry the interface; colour
+   is spent on meaning. Teal = actions and selection. Aqua = the data element
+   in hand. Green = ecosystems and healthy states. Gold = weather, estimates
+   and warnings. Red = critical alerts and events only. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ds-bg: #121415;
+  --ds-deep: #0d0f10;
+  --ds-surface: #181b1c;
+  --ds-raised: #212526;
+  --ds-hover: #1f2324;
+  --ds-line: #262b2c;
+  --ds-line-2: #434a4b;
+  --ds-ink: #f0f3f2;
+  --ds-ink-2: #bdc4c3;
+  --ds-ink-3: #8f9897;
+  --ds-accent: #14b0a2;
+  --ds-accent-hover: #2bc4b5;
+  --ds-accent-active: #0e998d;
+  --ds-accent-ink: #03130f;
+  --ds-accent-text: #35cbbb;
+  --ds-aqua: #45dfe8;
+  --ds-wash: rgb(20 176 162 / 0.15);
+  --ds-mineral: #62ba70;
+  --ds-mineral-fill: #469b57;
+  --ds-sage: #a2b06c;
+  --ds-amber: #e2b144;
+  --ds-amber-wash: rgb(226 177 68 / 0.11);
+  --ds-amber-fill: #cd9b2c;
+  --ds-alert: #f4523b;
+  --ds-alert-fill: #de3a24;
+  --ds-alert-wash: rgb(222 58 36 / 0.15);
+  --ds-s1: #2bc7b8;
+  --ds-s2: #66b872;
+  --ds-s3: #e0ae40;
+  --ds-s4: #a5afb0;
+  --ds-s5: #45dfe8;
+  --ds-s6: #c78f55;
+  --ds-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -12px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
+  --ds-map-sea: #0f1213;
+  --ds-map-land: #1d2122;
+  --ds-map-border: #4a5253;
+  --ds-map-river: #2c6468;
+  --ds-map-urban: #2b3132;
+  --ds-map-road: #272c2d;
+  --ds-map-label: #cbd1d0;
+  --ds-map-halo: rgb(11 13 14 / 0.92);
+  --ds-map-relief: 0.5;
+  --ds-scrim: rgb(5 6 7 / 0.62);
+  --ds-font-sans: "Geologica", "Plex Arabic", system-ui, sans-serif;
+  --ds-font-mono: "Spline Sans Mono", "Plex Arabic", ui-monospace, monospace;
+  --ds-ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+/* --- A2 · Tokens · light --------------------------------------------------- */
+[data-theme="light"] {
+  color-scheme: light;
+  --ds-bg: #fafbfa;
+  --ds-deep: #f0f3f2;
+  --ds-surface: #ffffff;
+  --ds-raised: #ffffff;
+  --ds-hover: #e9eeec;
+  --ds-line: #e1e6e4;
+  --ds-line-2: #b4bfbc;
+  --ds-ink: #14191a;
+  --ds-ink-2: #414b4b;
+  --ds-ink-3: #5e6969;
+  --ds-accent: #008578;
+  --ds-accent-hover: #00746a;
+  --ds-accent-active: #006158;
+  --ds-accent-ink: #ffffff;
+  --ds-accent-text: #00766b;
+  --ds-aqua: #0096a8;
+  --ds-wash: rgb(0 133 120 / 0.1);
+  --ds-mineral: #2a7a3c;
+  --ds-mineral-fill: #459a57;
+  --ds-sage: #66732f;
+  --ds-amber: #80590a;
+  --ds-amber-wash: rgb(217 168 46 / 0.17);
+  --ds-amber-fill: #d0982a;
+  --ds-alert: #c22a19;
+  --ds-alert-fill: #d13a26;
+  --ds-alert-wash: rgb(194 42 25 / 0.1);
+  --ds-s1: #008f82;
+  --ds-s2: #3a8a4a;
+  --ds-s3: #b07c10;
+  --ds-s4: #738081;
+  --ds-s5: #0096a8;
+  --ds-s6: #96602a;
+  --ds-shadow: 0 14px 34px -14px rgb(20 30 30 / 0.24), 0 1px 4px rgb(20 30 30 / 0.08);
+  --ds-map-sea: #dde7e7;
+  --ds-map-land: #fbfcfa;
+  --ds-map-border: #a7b1af;
+  --ds-map-river: #8dbdbf;
+  --ds-map-urban: #eaece7;
+  --ds-map-road: #e4e8e5;
+  --ds-map-label: #353e3e;
+  --ds-map-halo: rgb(255 255 255 / 0.94);
+  --ds-map-relief: 0.5;
+  --ds-scrim: rgb(20 26 26 / 0.4);
+}
+
+/* --- A3 · Legacy PERN token contract, aliased onto Tidal Ink -------------- */
+/* Existing pages keep referencing --emerald, --text-primary, --surface ...
+   and inherit the migrated palette without a single page edit. */
+:root {
+  --bg-0: var(--ds-bg);
+  --bg-1: var(--ds-deep);
+  --bg-2: var(--ds-surface);
+  --bg-3: var(--ds-raised);
+  --bg-primary: var(--ds-bg);
+  --bg-secondary: var(--ds-deep);
+  --bg-tertiary: var(--ds-surface);
+  --bg-card: var(--ds-surface);
+  --background: var(--ds-bg);
+  --card: var(--ds-surface);
+  --surface: var(--ds-surface);
+  --surface-hover: var(--ds-hover);
+  --surface-active: var(--ds-raised);
+  --border: var(--ds-line);
+  --border-hover: var(--ds-line-2);
+  --border-focus: var(--ds-aqua);
+  --primary: var(--ds-accent);
+  --primary-dim: var(--ds-wash);
+  --primary-glow: color-mix(in srgb, var(--ds-accent) 38%, transparent);
+  --emerald: var(--ds-accent-text);
+  --emerald-dim: var(--ds-wash);
+  --emerald-glow: color-mix(in srgb, var(--ds-accent) 38%, transparent);
+  --emerald-bright: var(--ds-accent-hover);
+  --teal: var(--ds-s1);
+  --teal-dim: color-mix(in srgb, var(--ds-s1) 14%, transparent);
+  --cyan: var(--ds-aqua);
+  --cyan-dim: color-mix(in srgb, var(--ds-aqua) 14%, transparent);
+  --indigo: var(--ds-s5);
+  --violet: var(--ds-s6);
+  --amber: var(--ds-amber);
+  --amber-dim: var(--ds-amber-wash);
+  --rose: var(--ds-alert);
+  --rose-dim: var(--ds-alert-wash);
+  --blue: var(--ds-aqua);
+  --blue-dim: color-mix(in srgb, var(--ds-aqua) 14%, transparent);
+  --text-primary: var(--ds-ink);
+  --text-secondary: var(--ds-ink-2);
+  --text-tertiary: var(--ds-ink-3);
+  --text-disabled: color-mix(in srgb, var(--ds-ink-3) 55%, var(--ds-bg));
+  --radius-xs: 5px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.28);
+  --shadow-md: 0 8px 24px -12px rgb(0 0 0 / 0.45);
+  --shadow-lg: var(--ds-shadow);
+  --shadow-glow-primary: 0 0 20px color-mix(in srgb, var(--ds-accent) 24%, transparent);
+  --shadow-glow-emerald: var(--shadow-glow-primary);
+  --ease-out: var(--ds-ease-out);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-slow: 320ms;
+  --font-sans: var(--ds-font-sans);
+  --font-mono: var(--ds-font-mono);
+  --font-arabic: "Plex Arabic", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+  font-family: var(--ds-font-sans);
+  line-height: 1.55;
+}
+
+/* --- B · Base ------------------------------------------------------------- */
+html {
+  background: var(--ds-bg);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--ds-bg);
+  color: var(--ds-ink);
+  font-family: var(--ds-font-sans);
+  font-weight: 330;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+[data-theme="light"] body {
+  font-weight: 350;
+}
+html[lang="ar"] body {
+  font-weight: 400;
+  font-family: var(--ds-font-sans);
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+::selection {
+  background: var(--ds-accent);
+  color: var(--ds-accent-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--ds-aqua);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-line-2) transparent;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+}
+.no-print {
+  /* reserved for print rules */
+}
+
+/* English page content inside the mirrored layout keeps its reading order. */
+html[lang="ar"] main {
+  text-align: right;
+}
+html[lang="ar"] main :is(p, h1, h2, h3, li, dt, dd, div, span, button, a, td, th, label) {
+  unicode-bidi: plaintext;
+}
+html[lang="ar"] :is(h1, h2, h3, h4) {
+  letter-spacing: 0;
+}
+html[lang="ar"] main .text-start {
+  text-align: right;
+}
+html[lang="ar"] main .text-end {
+  text-align: left;
+}
+/* Arabic runs on Plex Arabic; Latin identifiers keep Geologica. */
+[dir="rtl"] body {
+  font-family: var(--ds-font-sans);
+}
+[dir="rtl"] code,
+[dir="rtl"] pre,
+[dir="rtl"] kbd {
+  font-family: var(--ds-font-mono);
+  direction: ltr;
+  text-align: left;
+}
+
+/* --- C · Controls and surfaces (reference component grammar) -------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.125rem;
+  padding-inline: 0.8rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 410;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s, transform 0.1s;
+}
+.btn > svg {
+  flex: none;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+.btn-sm {
+  height: 1.875rem;
+  padding-inline: 0.6rem;
+}
+.btn-primary {
+  background: var(--ds-accent);
+  color: var(--ds-accent-ink);
+  font-weight: 480;
+  box-shadow: none;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--ds-accent-hover);
+  transform: none;
+  box-shadow: none;
+}
+.btn-primary:active:not(:disabled) {
+  background: var(--ds-accent-active);
+  transform: translateY(1px);
+}
+.btn-secondary {
+  border-color: var(--ds-line-2);
+  color: var(--ds-ink);
+  background: transparent;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--ds-hover);
+  border-color: var(--ds-ink-3);
+}
+.btn-ghost {
+  color: var(--ds-ink-2);
+  background: transparent;
+  border-color: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--ds-hover);
+  color: var(--ds-ink);
+}
+.btn-danger {
+  border-color: var(--ds-alert);
+  color: var(--ds-alert);
+  background: transparent;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--ds-alert-wash);
+}
+.btn-icon {
+  padding: 0;
+  width: 2.125rem;
+  border-radius: 6px;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 6px;
+  color: var(--ds-ink-2);
+  transition: background-color 0.14s, color 0.14s;
+  flex: none;
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--ds-hover);
+  color: var(--ds-ink);
+}
+.icon-btn[aria-pressed="true"],
+.icon-btn[data-active="true"] {
+  background: var(--ds-accent);
+  color: var(--ds-accent-ink);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+.input {
+  height: 2.125rem;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--ds-line-2);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  padding-inline: 0.7rem;
+  font-size: 0.8125rem;
+  transition: border-color 0.14s, background-color 0.14s;
+}
+textarea.input {
+  height: auto;
+  padding-block: 0.55rem;
+  line-height: 1.5;
+}
+.input::placeholder {
+  color: var(--ds-ink-3);
+  opacity: 1;
+}
+.input:hover {
+  border-color: var(--ds-ink-3);
+}
+select.input {
+  appearance: none;
+  padding-inline-end: 1.9rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.panel {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+}
+.float {
+  background: color-mix(in oklab, var(--ds-surface) 96%, transparent);
+  border: 1px solid var(--ds-line-2);
+  border-radius: 8px;
+  box-shadow: var(--ds-shadow);
+  color: var(--ds-ink);
+}
+.link {
+  color: var(--ds-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ds-line-2);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.14s;
+}
+.link:hover {
+  text-decoration-color: var(--ds-accent-text);
+}
+.tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+}
+.tbl th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ds-bg);
+  color: var(--ds-ink-3);
+  font-weight: 400;
+  text-align: start;
+  white-space: nowrap;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ds-line-2);
+}
+.tbl td {
+  padding: 0 0.75rem;
+  height: var(--row, 2.875rem);
+  border-bottom: 1px solid var(--ds-line);
+  vertical-align: middle;
+}
+.tbl th:first-child,
+.tbl td:first-child {
+  padding-inline-start: 0.6rem;
+}
+.tbl tbody tr {
+  transition: background-color 0.12s;
+}
+.tbl tbody tr[data-click="true"] {
+  cursor: pointer;
+}
+.tbl tbody tr[data-click="true"]:hover {
+  background: var(--ds-hover);
+}
+.tbl tbody tr[data-on="true"],
+.tbl tbody tr[data-on="true"][data-click="true"]:hover {
+  background: var(--ds-wash);
+}
+.tbl tbody tr[data-on="true"] td:first-child {
+  box-shadow: inset 2px 0 0 var(--ds-accent-text);
+}
+[data-density="compact"] .tbl {
+  --row: 2.25rem;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.reading {
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--ds-ink-2);
+}
+.reading h2 {
+  font-size: 1.25rem;
+  color: var(--ds-ink);
+  margin: 2.2em 0 0.6em;
+}
+.reading p {
+  margin: 0 0 1.1em;
+}
+.reading ul {
+  margin: 0 0 1.2em;
+  padding-inline-start: 1.2em;
+  list-style: disc;
+}
+.reading li {
+  margin-bottom: 0.45em;
+}
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ds-accent-text) var(--p, 50%), var(--ds-line-2) var(--p, 50%));
+}
+.range::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ds-accent-text) var(--p, 50%), var(--ds-line-2) var(--p, 50%));
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--ds-ink);
+  border: 3px solid var(--ds-surface);
+  box-shadow: 0 0 0 1px var(--ds-line-2);
+}
+.range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ds-ink);
+  border: 3px solid var(--ds-surface);
+  box-shadow: 0 0 0 1px var(--ds-line-2);
+}
+@media (pointer: coarse) {
+  .btn,
+  .icon-btn,
+  .input {
+    min-height: 2.5rem;
+  }
+  .icon-btn {
+    min-width: 2.5rem;
+  }
+}
+
+/* Native dialog surface used by the design system. */
+dialog.modal {
+  margin: auto;
+  border: 1px solid var(--ds-line-2);
+  border-radius: 10px;
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  box-shadow: var(--ds-shadow);
+  padding: 0;
+  max-width: min(94vw, var(--w, 560px));
+  width: 100%;
+  max-height: 88dvh;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.18s, transform 0.22s var(--ds-ease-out);
+}
+@starting-style {
+  dialog.modal[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+dialog.modal::backdrop {
+  background: var(--ds-scrim);
+}
+
+/* --- D · Map surfaces (Leaflet) ------------------------------------------- */
+.leaflet-container {
+  background: var(--ds-map-sea);
+  font-family: var(--ds-font-sans);
+  font-size: 0.8125rem;
+  outline-offset: -3px;
+  isolation: isolate;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--ds-ink-3);
+}
+path.m-land {
+  fill: var(--ds-map-land);
+  fill-opacity: 1;
+  stroke: var(--ds-map-border);
+  stroke-width: 0.8;
+}
+path.m-lake {
+  fill: var(--ds-map-sea);
+  fill-opacity: 1;
+  stroke: var(--ds-map-river);
+  stroke-width: 0.6;
+}
+path.m-river {
+  stroke: var(--ds-map-river);
+  stroke-width: 1;
+  fill: none;
+}
+path.m-urban {
+  fill: var(--ds-map-urban);
+  fill-opacity: 1;
+  stroke: none;
+}
+path.m-road {
+  stroke: var(--ds-map-road);
+  stroke-width: 1.1;
+  fill: none;
+}
+path.m-field {
+  stroke: var(--ds-ink);
+  stroke-width: 1.6;
+  fill: transparent;
+  transition: stroke 0.15s, stroke-width 0.15s;
+}
+path.m-field:hover {
+  stroke: var(--ds-aqua);
+}
+path.m-field-on {
+  stroke: var(--ds-aqua);
+  stroke-width: 2.4;
+  fill: transparent;
+}
+path.m-iso {
+  fill: none;
+  stroke: var(--ds-ink);
+  stroke-opacity: 0.42;
+  stroke-width: 0.9;
+}
+path.m-aoi {
+  stroke: var(--ds-aqua);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+  fill: var(--ds-aqua);
+  fill-opacity: 0.08;
+}
+path.m-measure {
+  stroke: var(--ds-ink);
+  stroke-width: 2;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  fill: var(--ds-ink);
+  fill-opacity: 0.1;
+}
+.m-relief {
+  opacity: var(--ds-map-relief) !important;
+}
+.m-imagery {
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect;
+  transition: filter 0.25s;
+  filter: hue-rotate(7deg) saturate(1.1);
+}
+[data-theme="dark"] .m-imagery {
+  filter: hue-rotate(7deg) brightness(0.98) saturate(1.14);
+}
+.m-imagery.is-dim {
+  filter: hue-rotate(12deg) brightness(0.66) saturate(0.7);
+}
+[data-theme="light"] .m-imagery.is-dim {
+  filter: hue-rotate(14deg) brightness(1.12) saturate(0.62) contrast(0.86);
+}
+.pixelated {
+  image-rendering: pixelated;
+}
+.m-label {
+  position: absolute;
+  white-space: nowrap;
+  color: var(--ds-map-label);
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 0 2px var(--ds-map-halo), 0 0 3px var(--ds-map-halo), 0 0 4px var(--ds-map-halo), 0 0 6px var(--ds-map-halo);
+  font-weight: 430;
+  pointer-events: none;
+}
+.m-label.is-country {
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: var(--ds-map-label);
+  opacity: 0.86;
+  transform: translate(-50%, -50%);
+}
+.m-label.is-city::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -9px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ds-map-label);
+}
+.leaflet-tooltip.m-tip {
+  background: var(--ds-raised);
+  border: 1px solid var(--ds-line-2);
+  color: var(--ds-ink);
+  border-radius: 6px;
+  box-shadow: var(--ds-shadow);
+  padding: 6px 9px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.leaflet-tooltip.m-tip::before {
+  display: none;
+}
+.leaflet-tooltip.m-name {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #f6fbf8;
+  font-size: 0.8125rem;
+  font-weight: 540;
+  padding: 0;
+  text-shadow: 0 0 3px #051012, 0 0 3px #051012, 0 0 6px #051012;
+}
+.leaflet-tooltip.m-name::before {
+  display: none;
+}
+.leaflet-crosshair {
+  cursor: crosshair !important;
+}
+.leaflet-crosshair .leaflet-interactive {
+  cursor: crosshair;
+}
+.pin {
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s var(--ds-ease-out);
+}
+.pin:hover {
+  transform: scale(1.15);
+}
+
+/* --- E · Motion ----------------------------------------------------------- */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes flash-row {
+  from {
+    background: var(--ds-wash);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes ping-soft {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  80%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.anim-fade {
+  animation: fade-in 0.24s var(--ds-ease-out);
+}
+.anim-rise {
+  animation: rise-in 0.26s var(--ds-ease-out);
+}
+.anim-flash {
+  animation: flash-row 1.6s ease-out;
+}
+.skeleton {
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--ds-line) 25%, var(--ds-hover) 50%, var(--ds-line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* --- F · Application shell ------------------------------------------------ */
+/* The shell is a flex row: the sidebar is in normal flow, so RTL mirrors it
+   for free (no margin hacks). Main content scrolls; the shell never does. */
+.pern-shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--ds-bg);
+  color: var(--ds-ink);
+}
+.pern-shell-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+/* Collapsible nav group: grid-template-rows animates 0fr <-> 1fr. */
+.pern-nav-collapse {
+  display: grid;
+  transition: grid-template-rows 0.25s var(--ds-ease-out);
+}
+.pern-nav-collapse > div {
+  min-height: 0;
+  overflow: hidden;
+}
+/* Rail flyout: appears beside the collapsed sidebar on hover/focus. */
+.pern-rail-flyout {
+  position: absolute;
+  inset-inline-start: calc(100% + 6px);
+  top: 0;
+  z-index: 60;
+  width: 236px;
+  padding: 0.5rem;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.14s, transform 0.14s, visibility 0.14s;
+}
+.pern-rail-item:hover > .pern-rail-flyout,
+.pern-rail-item:focus-within > .pern-rail-flyout {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+/* Topbar control cluster: keeps the 52px bar from wrapping on small screens. */
+.pern-topbar {
+  display: flex;
+  height: 52px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-bg);
+  padding-inline: 0.625rem;
+}
+@media (min-width: 768px) {
+  .pern-topbar {
+    padding-inline: 1rem;
+  }
+}
+/* Compact select used in the topbar for the device switcher. */
+.pern-topbar .input {
+  height: 2rem;
+  width: auto;
+  max-width: 11rem;
+  font-size: 0.75rem;
+}
+/* Bottom mobile bar (reference: 58px, in flow, safe-area aware). */
+.pern-mobilebar {
+  display: flex;
+  height: 58px;
+  flex-shrink: 0;
+  align-items: stretch;
+  border-top: 1px solid var(--ds-line);
+  background: var(--ds-deep);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 768px) {
+  .pern-mobilebar {
+    display: none;
+  }
+}
+/* Skip link: hidden until focused. */
+.skip-link {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  top: 0.5rem;
+  z-index: 1600;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* --- G · Print ------------------------------------------------------------ */
+@media print {
+  body {
+    overflow: visible;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

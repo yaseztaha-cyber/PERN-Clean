@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-30T00:45:50.517Z",
+  "generator": "pern-backend/scripts/build-pm25-dataset.js",
+  "pollutant": "pm25",
+  "window": {
+    "maxTimeDeltaMin": 60,
+    "maxDistanceKm": 25,
+    "pollutant": "pm25",
+    "predictorTimeRule": "targetTime - maxTimeDeltaMin <= predictorTime <= targetTime (no future predictors; hence predictorTime <= targetTime + window)"
+  },
+  "sourceDatabase": "pern_clean_dev (PostgreSQL)",
+  "sourceTable": "external_readings",
+  "groundTruthRule": "station-scope rows with trusted provenance (external_observation) only; regional/grid rows are predictors",
+  "counts": {
+    "totalExternalRows": 1198,
+    "stationCandidates": 295,
+    "gridCandidates": 903,
+    "eligibleTargets": 25,
+    "eligibleGrid": 94,
+    "alignedPairs": 2,
+    "distinctStations": 1
+  },
+  "exclusions": {
+    "provenance_unknown_or_untrusted": 106,
+    "missing_observed_time": 164,
+    "outside_time_window": 22,
+    "future_predictor_only_no_past_match": 1
+  },
+  "predictorExclusions": {
+    "missing_or_nonfinite_value": 92,
+    "provenance_unknown_or_untrusted": 672,
+    "missing_observed_time": 45
+  },
+  "geographicCoverage": {
+    "stations": [
+      "92531"
+    ],
+    "stationCount": 1,
+    "latitudeRange": [
+      30.008,
+      30.008
+    ],
+    "longitudeRange": [
+      31.424,
+      31.424
+    ],
+    "note": "Aligned pairs originate from a single station point (sensor_community 92531, ~30.008N, 31.424E)."
+  },
+  "temporalCoverage": {
+    "targetTimeRange": [
+      "2026-12-27T22:27:44.000Z",
+      "2026-12-27T22:56:48.000Z"
+    ],
+    "predictorSources": {
+      "sentinel_5p": 2
+    }
+  },
+  "feasibility": {
+    "trainingFeasible": false,
+    "reason": "Only 2 aligned pairs from 1 station point; insufficient for supervised PM2.5 training.",
+    "blockers": [
+      "Station-scope trusted (external_observation) rows with observed_at: 24 sensor_community rows; only 2 align to sentinel_5p predictors within 60 min / 25 km.",
+      "Regional grid predictors (cams, waqi, openaq, nasa_firms) have provenance unknown/forecast and are excluded by trusted-provenance rule.",
+      "power predictors observed_at ends 2026-12-18, while station targets are 2026-12-25..28, so no temporal overlap.",
+      "Only 1 distinct station point; no spatial generalisation.",
+      "feature_vectors table has 0 rows; no persisted feature/target pairs."
+    ],
+    "recommendation": "Do not train a PM2.5 model on this data. Treat PM2.5 spatial capability as Class B (provisional) pending new station observations and trusted grid predictors with observed times."
+  }
+}

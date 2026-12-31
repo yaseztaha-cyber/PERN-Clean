@@ -82,10 +82,17 @@ describe('Advanced alert rules (DB path)', () => {
   });
 
   it('runs a test against a DB-persisted rule', async () => {
-    vi.spyOn(db.pool, 'query').mockResolvedValueOnce({
-      rows: [dbRow({ id: 'aar-4', conditions: [{ sensor: 'pm25', operator: '>', value: 10 }] })],
-    });
-    vi.spyOn(db, 'getRecentReadings').mockResolvedValue([{ sensors: { pm25: 25 } }]);
+    // W7: rule testing evaluates REAL tenant-scoped sensor_readings (not the
+    // old global getRecentReadings shortcut), so stub both the rule lookup and
+    // the joined readings query.
+    vi.spyOn(db.pool, 'query')
+      .mockResolvedValueOnce({
+        rows: [dbRow({ id: 'aar-4', conditions: [{ sensor: 'pm25', operator: '>', value: 10 }] })],
+      })
+      .mockResolvedValueOnce({
+        rows: [{ device_id: 'dev-1', timestamp: new Date().toISOString(), created_at: new Date().toISOString(),
+                 provenance: 'measured', source: 'device', sensors: { pm25: 25 } }],
+      });
 
     const res = await request(makeApp()).post('/alert-rules/aar-4/test').send({});
 
